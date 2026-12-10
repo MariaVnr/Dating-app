@@ -47,6 +47,12 @@ export const verifyOtpSchema = z.object({
 });
 export type VerifyOtpDto = z.infer<typeof verifyOtpSchema>;
 
+/** FR-3: повторне надсилання OTP-коду, якщо попередній загубився або прострочився. */
+export const resendOtpSchema = z.object({
+  email: emailField(),
+});
+export type ResendOtpDto = z.infer<typeof resendOtpSchema>;
+
 /** FR-4: вхід за email і паролем. */
 export const loginSchema = z.object({
   email: emailField(),

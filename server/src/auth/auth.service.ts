@@ -1,8 +1,11 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
+import type { Role } from '@prisma/client';
 import { randomInt } from 'node:crypto';
 import * as argon2 from 'argon2';
-import type { RegisterDto } from '@dating/shared';
+import type { RegisterDto, ResendOtpDto, VerifyOtpDto } from '@dating/shared';
+import type { JwtPayload } from '../common/decorators/current-user.decorator';
 import { Env } from '../config/env';
 import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -14,6 +17,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly mail: MailService,
     private readonly config: ConfigService<Env, true>,
+    private readonly jwt: JwtService,
   ) {}
 
   /**
@@ -40,6 +44,76 @@ export class AuthService {
 
     await this.sendOtp(user.id, user.email);
     return { email: user.email };
+  }
+
+  /**
+   * UC-01, FR-3: надсилає новий OTP-код, якщо акаунт ще не підтверджено.
+   * sendOtp видаляє старий код, тож новий код має повний строк дії й нові 5 спроб.
+   */
+  async resendOtp(dto: ResendOtpDto): Promise<{ email: string }> {
+    const user = await this.prisma.user.findUnique({ where: { email: dto.email } });
+    // Якщо акаунта немає або він уже ACTIVE/BLOCKED — тихо нічого не робимо і відповідаємо так само,
+    // щоб за відповіддю не можна було з'ясувати, чи зареєстрований email
+    if (user?.status === 'PENDING') {
+      await this.sendOtp(user.id, user.email);
+    }
+    return { email: dto.email };
+  }
+
+  /**
+   * UC-01, FR-3: перевіряє OTP-код, активує обліковий запис (PENDING -> ACTIVE) і видає JWT.
+   * Код діє OTP_TTL_MINUTES хвилин і допускає не більше OTP_MAX_ATTEMPTS спроб.
+   */
+  async verifyOtp(dto: VerifyOtpDto): Promise<{ accessToken: string }> {
+    const user = await this.prisma.user.findUnique({ where: { email: dto.email } });
+    // Однакова відповідь для «немає такого email» і «вже підтверджено» — не підказуємо, які email існують
+    if (!user || user.status !== 'PENDING') {
+      throw new BadRequestException('Невірний email або код');
+    }
+
+    // Після sendOtp у користувача лише один код, але беремо найновіший невикористаний — про всяк випадок
+    const otp = await this.prisma.otpCode.findFirst({
+      where: { userId: user.id, usedAt: null },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (!otp) {
+      throw new BadRequestException('Код не знайдено. Запросіть новий код');
+    }
+    if (otp.expiresAt < new Date()) {
+      throw new BadRequestException('Строк дії коду минув. Запросіть новий код');
+    }
+
+    // Спершу зараховуємо спробу, і лише потім перевіряємо код. Умова attempts < max виконується
+    // в самій БД разом з оновленням, тож навіть паралельні запити не дадуть перевищити ліміт.
+    const maxAttempts = this.config.get('OTP_MAX_ATTEMPTS', { infer: true });
+    const { count } = await this.prisma.otpCode.updateMany({
+      where: { id: otp.id, attempts: { lt: maxAttempts } },
+      data: { attempts: { increment: 1 } },
+    });
+    if (count === 0) {
+      throw new BadRequestException('Вичерпано кількість спроб. Запросіть новий код');
+    }
+
+    // У БД лежить лише хеш коду, тому порівнюємо через argon2.verify, а не через ===
+    const isValid = await argon2.verify(otp.codeHash, dto.code);
+    if (!isValid) {
+      const left = maxAttempts - (otp.attempts + 1);
+      throw new BadRequestException(`Невірний код. Залишилось спроб: ${Math.max(left, 0)}`);
+    }
+
+    // Обидві зміни в одній транзакції: або код використано й акаунт активний, або нічого не змінилось
+    const [, activeUser] = await this.prisma.$transaction([
+      this.prisma.otpCode.update({ where: { id: otp.id }, data: { usedAt: new Date() } }),
+      this.prisma.user.update({ where: { id: user.id }, data: { status: 'ACTIVE' } }),
+    ]);
+
+    return { accessToken: await this.signToken(activeUser.id, activeUser.role) };
+  }
+
+  /** Створює JWT із вмістом JwtPayload (id і роль); секрет і строк дії задано в AuthModule. */
+  private signToken(userId: string, role: Role): Promise<string> {
+    const payload: JwtPayload = { sub: userId, role };
+    return this.jwt.signAsync(payload);
   }
 
   /** Генерує шестизначний код, зберігає його хеш (старі коди видаляє) і надсилає лист. */
