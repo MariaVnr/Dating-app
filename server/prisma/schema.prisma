@@ -1,0 +1,203 @@
+// Схема бази даних сайту знайомств.
+// Після змін: npm run db:migrate -w server  (створює міграцію і оновлює Prisma Client)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+/// PENDING — email ще не підтверджено; ACTIVE — працює; BLOCKED — заблокований адміністратором.
+/// Видалений профіль (UC-16) видаляється з бази повністю разом з усіма пов'язаними даними.
+enum AccountStatus {
+  PENDING
+  ACTIVE
+  BLOCKED
+}
+
+enum Gender {
+  MALE
+  FEMALE
+}
+
+enum DatingGoal {
+  SERIOUS_RELATIONSHIP
+  CASUAL_DATING
+  FRIENDSHIP
+  COMMUNICATION
+}
+
+enum InteractionType {
+  LIKE
+  SKIP
+}
+
+enum ComplaintStatus {
+  PENDING
+  RESOLVED
+  REJECTED
+}
+
+/// Обліковий запис. Дані з форми реєстрації (FR-3) зберігаються тут, анкета (FR-24) — у Profile.
+model User {
+  id           String        @id @default(uuid())
+  email        String        @unique
+  passwordHash String
+  role         Role          @default(USER)
+  status       AccountStatus @default(PENDING)
+  name         String
+  birthDate    DateTime      @db.Date
+  gender       Gender
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  /// Для компонента «активність» R в оцінці сумісності
+  lastActiveAt DateTime      @default(now())
+
+  profile              Profile?
+  otpCodes             OtpCode[]
+  photos               Photo[]
+  interactionsSent     Interaction[] @relation("InteractionFrom")
+  interactionsReceived Interaction[] @relation("InteractionTo")
+  matchesAsA           Match[]       @relation("MatchUserA")
+  matchesAsB           Match[]       @relation("MatchUserB")
+  messages             Message[]
+  complaintsFiled      Complaint[]   @relation("ComplaintReporter")
+  complaintsReceived   Complaint[]   @relation("ComplaintTarget")
+}
+
+/// Одноразовий код підтвердження email. Зберігається лише хеш коду.
+model OtpCode {
+  id        String    @id @default(uuid())
+  userId    String
+  codeHash  String
+  expiresAt DateTime
+  attempts  Int       @default(0)
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// Анкета (UC-15) і параметри рекомендацій (UC-17). Ключ — той самий id, що й у User.
+model Profile {
+  userId          String     @id
+  city            String
+  latitude        Float
+  longitude       Float
+  bio             String     @default("")
+  goal            DatingGoal
+  /// Кого шукає користувач; null — будь-яку стать
+  preferredGender Gender?
+  ageMin          Int        @default(18)
+  ageMax          Int        @default(99)
+  maxDistanceKm   Int        @default(50)
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  interests ProfileInterest[]
+}
+
+/// Словник інтересів (заповнюється seed-скриптом).
+model Interest {
+  id       Int               @id @default(autoincrement())
+  name     String            @unique
+  category String
+  profiles ProfileInterest[]
+}
+
+model ProfileInterest {
+  profileId  String
+  interestId Int
+
+  profile  Profile  @relation(fields: [profileId], references: [userId], onDelete: Cascade)
+  interest Interest @relation(fields: [interestId], references: [id], onDelete: Cascade)
+
+  @@id([profileId, interestId])
+}
+
+model Photo {
+  id        String   @id @default(uuid())
+  userId    String
+  /// Ім'я файлу в UPLOAD_DIR
+  fileName  String
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// Оцінка анкети: лайк або пропуск (UC-07). Одна оцінка на пару «хто → кого».
+model Interaction {
+  id         String          @id @default(uuid())
+  fromUserId String
+  toUserId   String
+  type       InteractionType
+  createdAt  DateTime        @default(now())
+
+  fromUser User @relation("InteractionFrom", fields: [fromUserId], references: [id], onDelete: Cascade)
+  toUser   User @relation("InteractionTo", fields: [toUserId], references: [id], onDelete: Cascade)
+
+  @@unique([fromUserId, toUserId])
+  @@index([toUserId, type])
+}
+
+/// Взаємний лайк. userAId < userBId (за рядком), щоб пара зберігалась один раз.
+/// deletedAt — чат видалено (UC-19); повторного матчу для цієї пари не буде.
+model Match {
+  id        String    @id @default(uuid())
+  userAId   String
+  userBId   String
+  createdAt DateTime  @default(now())
+  deletedAt DateTime?
+
+  userA    User      @relation("MatchUserA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB    User      @relation("MatchUserB", fields: [userBId], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@unique([userAId, userBId])
+}
+
+/// Повідомлення чату. Чат — це Match: окрема таблиця не потрібна.
+model Message {
+  id        String    @id @default(uuid())
+  matchId   String
+  senderId  String
+  text      String
+  createdAt DateTime  @default(now())
+  readAt    DateTime?
+
+  match  Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  sender User  @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([matchId, createdAt])
+}
+
+/// Скарга на профіль (UC-08) і її розгляд адміністратором (UC-11).
+model Complaint {
+  id         String          @id @default(uuid())
+  reporterId String
+  targetId   String
+  reason     String
+  comment    String?
+  status     ComplaintStatus @default(PENDING)
+  createdAt  DateTime        @default(now())
+  resolvedAt DateTime?
+
+  reporter User @relation("ComplaintReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  target   User @relation("ComplaintTarget", fields: [targetId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+}

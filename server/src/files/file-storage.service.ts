@@ -1,0 +1,53 @@
+import { BadRequestException, Injectable, OnModuleInit } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { randomUUID } from 'node:crypto';
+import { mkdir, unlink, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { Env } from '../config/env';
+
+const EXTENSIONS: Record<string, string> = { 'image/jpeg': '.jpg', 'image/png': '.png' };
+
+export interface UploadedImage {
+  buffer: Buffer;
+  mimetype: string;
+  size: number;
+}
+
+/** Зберігання фотографій профілів у локальній папці UPLOAD_DIR (C4: File Storage). */
+@Injectable()
+export class FileStorageService implements OnModuleInit {
+  private readonly dir: string;
+  private readonly maxBytes: number;
+
+  constructor(config: ConfigService<Env, true>) {
+    this.dir = resolve(config.get('UPLOAD_DIR'));
+    this.maxBytes = config.get('MAX_PHOTO_MB') * 1024 * 1024;
+  }
+
+  async onModuleInit() {
+    await mkdir(this.dir, { recursive: true });
+  }
+
+  /** Перевіряє формат (JPEG/PNG) і розмір, зберігає файл, повертає згенероване ім'я. */
+  async save(file: UploadedImage): Promise<string> {
+    const ext = EXTENSIONS[file.mimetype];
+    if (!ext) throw new BadRequestException('Дозволені лише фото у форматі JPEG або PNG');
+    if (file.size > this.maxBytes) {
+      throw new BadRequestException(
+        `Розмір фото не може перевищувати ${this.maxBytes / 1024 / 1024} МБ`,
+      );
+    }
+    const fileName = `${randomUUID()}${ext}`;
+    await writeFile(join(this.dir, fileName), file.buffer);
+    return fileName;
+  }
+
+  async remove(fileName: string): Promise<void> {
+    await unlink(join(this.dir, fileName)).catch(() => undefined);
+  }
+
+  /** Адреса, за якою клієнт завантажує фото. */
+  url(fileName: string): string {
+    return `/uploads/${fileName}`;
+  }
+}
