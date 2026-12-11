@@ -21,3 +21,7 @@ export const DATING_GOAL_LABELS: Record<DatingGoal, string> = {
 
 export const ROLES = ['USER', 'ADMIN'] as const;
 export type Role = (typeof ROLES)[number];
+
+/** Оцінка анкети (UC-07): лайк або пропуск. */
+export const INTERACTION_TYPES = ['LIKE', 'SKIP'] as const;
+export type InteractionType = (typeof INTERACTION_TYPES)[number];

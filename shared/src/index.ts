@@ -8,3 +8,4 @@ export * from './age.js';
 export * from './cities.js';
 export * from './profile.js';
 export * from './recommendations.js';
+export * from './interactions.js';

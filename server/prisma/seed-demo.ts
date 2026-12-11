@@ -1,0 +1,426 @@
+// Демо-дані для показу: 80 користувачів з анкетами, фото, лайками й парами.
+// Запуск:   npm run db:seed:demo -w server             (спочатку прибирає старі демо-дані)
+// Прибрати: npm run db:seed:demo -w server -- --clean
+// Потрібен словник інтересів: спершу npm run db:seed -w server
+import 'dotenv/config';
+import { ConfigService } from '@nestjs/config';
+import { PrismaClient, type DatingGoal, type Gender, type InteractionType } from '@prisma/client';
+import * as argon2 from 'argon2';
+import { crc32, deflateSync } from 'node:zlib';
+import { UA_CITIES } from '@dating/shared';
+import { validateEnv, type Env } from '../src/config/env';
+import { FileStorageService } from '../src/files/file-storage.service';
+
+const DEMO_DOMAIN = '@sparkmatch.test';
+const USERS_COUNT = 80;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+
+const prisma = new PrismaClient();
+const env = validateEnv(process.env);
+// Той самий сервіс, що й у застосунку: фото потраплять у UPLOAD_DIR і відкриватимуться за /uploads/...
+const files = new FileStorageService(new ConfigService<Env, true>(env));
+
+// ---------- Випадковість з фіксованим зерном ----------
+
+/**
+ * Генератор псевдовипадкових чисел mulberry32: з тим самим зерном дає ту саму послідовність.
+ */
+function mulberry32(seed: number) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const random = mulberry32(2026);
+const randInt = (min: number, max: number) => min + Math.floor(random() * (max - min + 1));
+const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)];
+function sample<T>(items: readonly T[], count: number): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy.slice(0, count);
+}
+
+// ---------- PNG-заглушка без бібліотек ----------
+
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+/** Блок PNG: довжина даних, тип, дані, контрольна сума CRC32 від типу й даних. */
+function pngChunk(type: string, data: Buffer): Buffer {
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(data.length);
+  const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(body));
+  return Buffer.concat([length, body, crc]);
+}
+
+/** Однотонне зображення width×height у форматі PNG (RGB, 8 біт на канал). */
+function solidPng(width: number, height: number, [r, g, b]: [number, number, number]): Buffer {
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8; // біт на канал
+  header[9] = 2; // тип кольору: RGB
+
+  const row = Buffer.alloc(1 + width * 3);
+  for (let x = 0; x < width; x++) row.set([r, g, b], 1 + x * 3);
+  const pixels = Buffer.concat(Array.from({ length: height }, () => row));
+
+  return Buffer.concat([
+    PNG_SIGNATURE,
+    pngChunk('IHDR', header),
+    pngChunk('IDAT', deflateSync(pixels)),
+    pngChunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+const PHOTO_COLORS: [number, number, number][] = [
+  [233, 30, 99],
+  [156, 39, 176],
+  [63, 81, 181],
+  [3, 169, 244],
+  [0, 150, 136],
+  [139, 195, 74],
+  [255, 193, 7],
+  [255, 87, 34],
+  [121, 85, 72],
+  [96, 125, 139],
+];
+
+// ---------- Дані анкет ----------
+
+const NAMES: Record<Gender, string[]> = {
+  FEMALE: [
+    'Олена',
+    'Анна',
+    'Марія',
+    'Софія',
+    'Катерина',
+    'Юлія',
+    'Дарина',
+    'Ірина',
+    'Вікторія',
+    'Наталія',
+    'Оксана',
+    'Христина',
+    'Аліна',
+    'Тетяна',
+    'Ольга',
+    'Яна',
+    'Анастасія',
+    "Мар'яна",
+    'Леся',
+    'Ганна',
+  ],
+  MALE: [
+    'Андрій',
+    'Олександр',
+    'Дмитро',
+    'Максим',
+    'Богдан',
+    'Іван',
+    'Тарас',
+    'Сергій',
+    'Євген',
+    'Роман',
+    'Назар',
+    'Владислав',
+    'Михайло',
+    'Остап',
+    'Артем',
+    'Денис',
+    'Юрій',
+    'Василь',
+    'Олег',
+    'Петро',
+  ],
+};
+
+const BIOS = [
+  'Люблю ранкову каву й довгі прогулянки містом.',
+  'Шукаю людину, з якою цікаво і говорити, і мовчати.',
+  'Подорожую при кожній нагоді, мрію побачити Карпати взимку.',
+  'Працюю в ІТ, вечорами граю на гітарі.',
+  'Обожнюю настільні ігри та нові знайомства.',
+  'Читаю, бігаю, готую. Можу порадити гарну книжку.',
+  '',
+];
+
+/** Частки цілей знайомства серед демо-користувачів. */
+const GOAL_WEIGHTS: [DatingGoal, number][] = [
+  ['SERIOUS_RELATIONSHIP', 0.35],
+  ['CASUAL_DATING', 0.2],
+  ['FRIENDSHIP', 0.2],
+  ['COMMUNICATION', 0.25],
+];
+function randomGoal(): DatingGoal {
+  let x = random();
+  for (const [goal, weight] of GOAL_WEIGHTS) {
+    if ((x -= weight) < 0) return goal;
+  }
+  return 'COMMUNICATION';
+}
+
+function randomCity() {
+  const x = random();
+  const name = x < 0.4 ? 'Київ' : x < 0.75 ? 'Львів' : pick(UA_CITIES).name;
+  return UA_CITIES.find((c) => c.name === name)!;
+}
+
+function birthDateForAge(age: number, now: Date): Date {
+  const start = Date.UTC(now.getUTCFullYear() - age - 1, now.getUTCMonth(), now.getUTCDate());
+  return new Date(start + randInt(1, 364) * DAY_MS);
+}
+
+interface DemoUser {
+  index: number;
+  email: string;
+  name: string;
+  gender: Gender;
+  age: number;
+  city: string;
+  latitude: number;
+  longitude: number;
+  goal: DatingGoal;
+  preferredGender: Gender | null;
+  ageMin: number;
+  ageMax: number;
+  maxDistanceKm: number;
+  lastActiveAt: Date;
+  createdAt: Date;
+}
+
+const emailFor = (index: number) => `demo${String(index).padStart(2, '0')}${DEMO_DOMAIN}`;
+
+function makeUser(index: number, now: Date): DemoUser {
+  const gender: Gender = index % 2 === 1 ? 'FEMALE' : 'MALE';
+  const age = randInt(18, 45);
+  const city = randomCity();
+  const activeToday = random() < 0.5;
+  const newToday = index % 13 === 0; // 6 анкет «сьогоднішні» — для них бонус B
+  return {
+    index,
+    email: emailFor(index),
+    name: pick(NAMES[gender]),
+    gender,
+    age,
+    city: city.name,
+    latitude: city.lat,
+    longitude: city.lng,
+    goal: randomGoal(),
+    preferredGender: random() < 0.85 ? (gender === 'MALE' ? 'FEMALE' : 'MALE') : null,
+    ageMin: Math.max(18, age - 6),
+    ageMax: Math.min(99, age + 8),
+    maxDistanceKm: pick([50, 50, 100, 500]),
+    lastActiveAt: new Date(
+      now.getTime() - (activeToday ? randInt(0, 10) : 7 * 24 + randInt(0, 12)) * HOUR_MS,
+    ),
+    createdAt: new Date(
+      now.getTime() - (newToday ? randInt(1, 10) * HOUR_MS : randInt(10, 90) * DAY_MS),
+    ),
+  };
+}
+
+/**
+ * Сценарій для показу:
+ * demo01 (Олена, Київ) — від її імені входимо на захисті. У неї вже 20 оцінок і 5 лайків,
+ * тож працює колаборативна частина. demo02–demo04 уже лайкнули її: коли вона лайкне
+ * когось із них у стрічці, одразу з'явиться пара («Це взаємно!»).
+ */
+function applyScenario(users: DemoUser[], now: Date) {
+  const kyiv = UA_CITIES.find((c) => c.name === 'Київ')!;
+  const common = { city: kyiv.name, latitude: kyiv.lat, longitude: kyiv.lng, lastActiveAt: now };
+  Object.assign(users[0], {
+    ...common,
+    name: 'Олена',
+    gender: 'FEMALE',
+    age: 23,
+    goal: 'SERIOUS_RELATIONSHIP',
+    preferredGender: 'MALE',
+    ageMin: 20,
+    ageMax: 35,
+    maxDistanceKm: 500,
+  });
+  const admirers: [string, number, DatingGoal][] = [
+    ['Андрій', 24, 'SERIOUS_RELATIONSHIP'],
+    ['Тарас', 26, 'COMMUNICATION'],
+    ['Максим', 28, 'SERIOUS_RELATIONSHIP'],
+  ];
+  admirers.forEach(([name, age, goal], i) => {
+    Object.assign(users[i + 1], {
+      ...common,
+      name,
+      gender: 'MALE',
+      age,
+      goal,
+      preferredGender: 'FEMALE',
+      ageMin: 20,
+      ageMax: 35,
+      maxDistanceKm: 50,
+    });
+  });
+}
+
+// ---------- Оцінки ----------
+
+type Rating = { fromUserId: string; toUserId: string; type: InteractionType };
+
+function makeRatings(users: (DemoUser & { id: string })[]): Rating[] {
+  const ratings = new Map<string, Rating>(); // ключ «хто>кого» — одна оцінка на пару
+  const rate = (from: string, to: string, type: InteractionType) =>
+    ratings.set(`${from}>${to}`, { fromUserId: from, toUserId: to, type });
+
+  const [olena, ...others] = users;
+  const admirers = users.slice(1, 4);
+
+  // Олена: 20 оцінок чоловіків (крім demo02–04, щоб вони лишились у стрічці), з них 5 лайків
+  const ratedByOlena = sample(
+    others.filter((u) => u.gender === 'MALE' && u.index > 4),
+    20,
+  );
+  ratedByOlena.forEach((u, i) => rate(olena.id, u.id, i < 5 ? 'LIKE' : 'SKIP'));
+
+  // demo05–demo34 оцінюють по 20–28 анкет бажаної статі; лайк — з імовірністю 45 %.
+  // Так у багатьох ≥ 20 оцінок, а в Олени з'являються «сусіди» зі схожими лайками
+  for (const u of users.slice(4, 34)) {
+    const pool = others.filter(
+      (c) => c.id !== u.id && (u.preferredGender === null || c.gender === u.preferredGender),
+    );
+    for (const c of sample(pool, randInt(20, 28)))
+      rate(u.id, c.id, random() < 0.45 ? 'LIKE' : 'SKIP');
+  }
+
+  for (const a of admirers) rate(a.id, olena.id, 'LIKE');
+  return [...ratings.values()];
+}
+
+/** Пари для всіх взаємних лайків — як їх створив би InteractionsService (userA — менший id). */
+function mutualMatches(ratings: Rating[]) {
+  const likes = new Set(
+    ratings.filter((r) => r.type === 'LIKE').map((r) => `${r.fromUserId}>${r.toUserId}`),
+  );
+  const pairs = new Map<string, { userAId: string; userBId: string }>();
+  for (const key of likes) {
+    const [from, to] = key.split('>');
+    if (!likes.has(`${to}>${from}`)) continue;
+    const [userAId, userBId] = from < to ? [from, to] : [to, from];
+    pairs.set(`${userAId}>${userBId}`, { userAId, userBId });
+  }
+  return [...pairs.values()];
+}
+
+// ---------- Прибирання ----------
+
+/** Видаляє лише демо-користувачів (каскадом — їхні анкети, фото, оцінки, пари) і файли їхніх фото. */
+async function clean(): Promise<number> {
+  const where = { email: { endsWith: DEMO_DOMAIN } };
+  const photos = await prisma.photo.findMany({
+    where: { user: where },
+    select: { fileName: true },
+  });
+  for (const { fileName } of photos) await files.remove(fileName);
+  const { count } = await prisma.user.deleteMany({ where });
+  return count;
+}
+
+// ---------- Створення ----------
+
+async function seed() {
+  const interests = await prisma.interest.findMany({ select: { id: true } });
+  if (interests.length === 0) {
+    throw new Error('Словник інтересів порожній — спершу npm run db:seed -w server');
+  }
+  await files.onModuleInit(); // створює UPLOAD_DIR, якщо її ще немає
+
+  const now = new Date();
+  const users = Array.from({ length: USERS_COUNT }, (_, i) => makeUser(i + 1, now));
+  applyScenario(users, now);
+
+  // Один хеш для всіх: пароль однаковий, а Argon2 навмисно повільний
+  const passwordHash = await argon2.hash(process.env.DEMO_PASSWORD ?? 'Demo12345');
+
+  const created: (DemoUser & { id: string })[] = [];
+  for (const u of users) {
+    const { id } = await prisma.user.create({
+      data: {
+        email: u.email,
+        passwordHash,
+        status: 'ACTIVE',
+        name: u.name,
+        birthDate: birthDateForAge(u.age, now),
+        gender: u.gender,
+        createdAt: u.createdAt,
+        lastActiveAt: u.lastActiveAt,
+        profile: {
+          create: {
+            city: u.city,
+            latitude: u.latitude,
+            longitude: u.longitude,
+            bio: pick(BIOS),
+            goal: u.goal,
+            preferredGender: u.preferredGender,
+            ageMin: u.ageMin,
+            ageMax: u.ageMax,
+            maxDistanceKm: u.maxDistanceKm,
+            createdAt: u.createdAt, // від цієї дати рахується бонус B
+            interests: {
+              create: sample(interests, randInt(4, 8)).map((i) => ({ interestId: i.id })),
+            },
+          },
+        },
+      },
+      select: { id: true },
+    });
+
+    // 1–2 фото; зберігаємо через FileStorageService — він перевіряє підпис PNG, як при завантаженні
+    const colors = sample(PHOTO_COLORS, randInt(1, 2));
+    for (const [position, color] of colors.entries()) {
+      const buffer = solidPng(480, 600, color);
+      const fileName = await files.save({ buffer, mimetype: 'image/png', size: buffer.length });
+      await prisma.photo.create({ data: { userId: id, fileName, position } });
+    }
+    created.push({ ...u, id });
+  }
+
+  const ratings = makeRatings(created);
+  await prisma.interaction.createMany({ data: ratings });
+  const matches = mutualMatches(ratings);
+  await prisma.match.createMany({ data: matches });
+
+  const withCf = new Set(
+    created
+      .filter((u) => {
+        const mine = ratings.filter((r) => r.fromUserId === u.id);
+        return mine.length >= 20 && mine.filter((r) => r.type === 'LIKE').length >= 3;
+      })
+      .map((u) => u.email),
+  );
+  console.log(
+    `Демо-дані готові: користувачів ${created.length}, оцінок ${ratings.length}, пар ${matches.length}, ` +
+      `з колаборативною частиною ${withCf.size}.`,
+  );
+  console.log(
+    `Вхід: ${emailFor(1)} / пароль DEMO_PASSWORD (за замовчуванням Demo12345). ` +
+      `${emailFor(2)}–${emailFor(4)} уже лайкнули її — лайк у відповідь створить пару.`,
+  );
+}
+
+async function main() {
+  const removed = await clean();
+  if (removed > 0) console.log(`Видалено старих демо-користувачів: ${removed}`);
+  if (process.argv.includes('--clean')) return;
+  await seed();
+}
+
+main()
+  .catch((e) => {
+    console.error(e);
+    process.exit(1);
+  })
+  .finally(() => prisma.$disconnect());
