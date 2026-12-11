@@ -239,6 +239,18 @@ h3 {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+/* Те саме, але лише на вузькому екрані (клас не може залежати від ширини без JS, тому окремий) */
+@media (max-width: 599px) {
+  .visually-hidden-sm {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
 
 /* ---- Шапка й сторінки з Layout ---- */
 .header {
@@ -683,4 +695,448 @@ h3 {
   text-align: center;
   font-size: 12px;
   color: var(--text-muted);
+}
+
+/* ---- Онбординг: створення анкети (/onboarding) ---- */
+.onb-main {
+  max-width: 948px; /* картка 900px + відступи */
+  margin: 0 auto;
+  padding: 32px 24px 48px;
+}
+
+/* Степер із кружками */
+.circle-stepper {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 560px;
+  margin: 0 auto 28px;
+  padding: 0;
+  list-style: none;
+}
+.circle-step {
+  position: relative; /* прихований підпис (absolute) позиціонується відносно кроку */
+  display: flex;
+  flex-shrink: 0; /* кружок і підпис не стискаються — стискаються лінії */
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.circle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--border);
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+.circle-step.done {
+  color: #1e9e55;
+}
+.circle-step.done .circle {
+  background: var(--success);
+  color: #fff;
+}
+.circle-step.current {
+  color: var(--primary);
+  font-weight: 700;
+}
+.circle-step.current .circle {
+  background: var(--primary);
+  color: #fff;
+}
+.circle-line {
+  flex: 1; /* лінії забирають вільне місце і стискаються першими */
+  min-width: 16px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--border);
+}
+.circle-line.done {
+  background: var(--success);
+}
+
+/* Картка анкети */
+.onb-card {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 40px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface);
+}
+.onb-head p {
+  margin: 0;
+}
+.onb-eyebrow {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase; /* у розмітці звичайний регістр — диктор не читає по літерах */
+  color: var(--primary);
+}
+.onb-title {
+  margin: 8px 0;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.onb-columns {
+  display: grid;
+  grid-template-columns: 1fr 360px; /* права колонка: 3 × 112px + 2 проміжки по 12px */
+  gap: 40px;
+}
+.onb-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+.onb-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.input:disabled {
+  background: var(--bg);
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+select.input {
+  cursor: pointer;
+}
+.textarea {
+  height: auto;
+  padding: 12px 16px;
+  resize: vertical;
+  line-height: 1.5;
+}
+.onb-photos h2 {
+  margin: 0 0 8px;
+}
+.onb-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+.onb-part {
+  font-size: 14px;
+  color: var(--text-muted);
+}
+.onb-next {
+  min-width: 160px;
+  gap: 8px;
+}
+
+/* Сітка фото 3×2 */
+.photos {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 112px);
+  gap: 12px;
+}
+.photo-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  aspect-ratio: 112 / 148;
+  overflow: hidden;
+  border-radius: 14px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.photo-filled img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover; /* заповнює клітинку, обрізаючи зайве, без спотворення */
+}
+.photo-badge,
+.photo-main-btn {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.photo-badge {
+  background: var(--primary);
+  color: #fff;
+}
+.photo-main-btn {
+  right: 6px;
+  border: none;
+  background: rgba(31, 31, 46, 0.7);
+  color: #fff;
+  font-family: inherit;
+  cursor: pointer;
+}
+.photo-remove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  padding: 5px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(31, 31, 46, 0.7);
+  color: #fff;
+  cursor: pointer;
+}
+.photo-main-btn:disabled,
+.photo-remove:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.photo-add {
+  border: 2px dashed var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+  cursor: pointer;
+}
+.photo-empty {
+  border: 2px dashed var(--border);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.photo-input:disabled + .photo-grid label {
+  cursor: not-allowed;
+}
+/* Прихований input отримує фокус з клавіатури — підсвічуємо клітинку «Додати» */
+.photo-input:focus-visible + .photo-grid .photo-add {
+  outline: 2px solid var(--secondary);
+  outline-offset: 2px;
+}
+
+@media (max-width: 900px) {
+  .onb-main {
+    padding: 20px 12px 32px;
+  }
+  .onb-card {
+    padding: 24px 16px;
+  }
+  .onb-columns {
+    grid-template-columns: 1fr; /* колонки одна під одною */
+    gap: 28px;
+  }
+  .photo-grid {
+    grid-template-columns: repeat(3, 1fr); /* 3 в ряд на всю ширину */
+  }
+  .circle-step {
+    font-size: 12px;
+  }
+  .onb-next {
+    min-width: 0;
+  }
+}
+@media (max-width: 480px) {
+  .onb-row {
+    grid-template-columns: 1fr;
+  }
+  .onb-part {
+    display: none; /* на вузькому екрані лишаємо лише кнопки */
+  }
+}
+
+/* ---- Частина 2 анкети: інтереси, мета, кого шукаю, вік ---- */
+.onb-section {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.onb-section-title {
+  margin-bottom: 12px;
+  padding: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.count-ok {
+  color: #1e9e55;
+}
+.chip-group + .chip-group {
+  margin-top: 14px;
+}
+.chip-category {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 38px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+}
+/* Справжні checkbox/radio сховані, але фокусуються й працюють з клавіатури */
+.chip input,
+.goal-card input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.chip:has(input:checked) {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #fff;
+}
+.chip:has(input:disabled) {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.chip:has(input:focus-visible),
+.goal-card:has(input:focus-visible) {
+  outline: 2px solid var(--secondary);
+  outline-offset: 2px;
+}
+
+.goal-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+.goal-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  cursor: pointer;
+}
+.goal-card b {
+  font-size: 15px;
+}
+.goal-card small {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+.goal-icon {
+  display: flex;
+  margin-bottom: 6px;
+  color: var(--primary);
+}
+.goal-card:has(input:checked) {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary); /* разом з border — 2px без зсуву */
+  background: var(--primary-soft);
+}
+
+.onb-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px;
+}
+
+/* Подвійний повзунок: два range один над одним, власна шкала під ними */
+.age-range {
+  position: relative;
+  height: 28px;
+}
+.age-range::before,
+.age-range::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  height: 6px;
+  margin-top: -3px;
+  border-radius: 3px;
+}
+.age-range::before {
+  left: 0;
+  right: 0;
+  background: var(--border); /* уся шкала */
+}
+.age-range::after {
+  left: var(--from);
+  right: calc(100% - var(--to));
+  background: var(--primary); /* вибраний діапазон */
+}
+.age-range input {
+  position: absolute;
+  inset: 0;
+  z-index: 1; /* над шкалою */
+  width: 100%;
+  margin: 0;
+  background: none;
+  appearance: none;
+  pointer-events: none; /* клікабельні лише «кружки», інакше верхній input перекривав би нижній */
+}
+.age-range input::-webkit-slider-thumb {
+  width: 22px;
+  height: 22px;
+  border: 3px solid var(--primary);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(31, 31, 46, 0.2);
+  appearance: none;
+  pointer-events: auto;
+  cursor: grab;
+}
+.age-range input::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 3px solid var(--primary);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(31, 31, 46, 0.2);
+  pointer-events: auto;
+  cursor: grab;
+}
+.age-range input:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--secondary);
+  outline-offset: 2px;
+}
+.age-range input:focus-visible::-moz-range-thumb {
+  outline: 2px solid var(--secondary);
+  outline-offset: 2px;
+}
+
+@media (max-width: 900px) {
+  .goal-grid {
+    grid-template-columns: repeat(2, 1fr); /* 2×2 */
+  }
+  .onb-row-2 {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
 }

@@ -49,7 +49,7 @@ export function VerifyPage() {
     mutationFn: verifyOtp,
     onSuccess: ({ accessToken }) => {
       startSession(accessToken);
-      navigate('/profile', { replace: true }); // далі — створення анкети (UC-15)
+      navigate('/onboarding', { replace: true }); // новий акаунт — далі створення анкети (UC-15)
     },
   });
 

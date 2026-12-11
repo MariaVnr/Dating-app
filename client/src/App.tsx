@@ -2,12 +2,14 @@ import { Route, Routes } from 'react-router';
 import { AuthLayout } from './components/AuthLayout';
 import { Layout } from './components/Layout';
 import { RequireAuth } from './components/RequireAuth';
+import { RequireProfile } from './components/RequireProfile';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { VerifyPage } from './pages/VerifyPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { OnboardingPage } from './pages/onboarding/OnboardingPage';
 
 export function App() {
   return (
@@ -47,14 +49,22 @@ export function App() {
         }
       />
 
+      {/* UC-15: створення анкети — своя шапка (логотип і «Вийти»), без навігації Layout */}
+      <Route element={<RequireAuth />}>
+        <Route path="onboarding" element={<OnboardingPage />} />
+      </Route>
+
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />
 
         <Route element={<RequireAuth />}>
-          <Route path="feed" element={<PlaceholderPage title="Рекомендації" uc="UC-05" />} />
-          <Route path="likes" element={<PlaceholderPage title="Отримані лайки" uc="UC-14" />} />
-          <Route path="chats" element={<PlaceholderPage title="Чати" uc="UC-09" />} />
-          <Route path="profile" element={<PlaceholderPage title="Мій профіль" uc="UC-04" />} />
+          {/* Без анкети — на /onboarding */}
+          <Route element={<RequireProfile />}>
+            <Route path="feed" element={<PlaceholderPage title="Рекомендації" uc="UC-05" />} />
+            <Route path="likes" element={<PlaceholderPage title="Отримані лайки" uc="UC-14" />} />
+            <Route path="chats" element={<PlaceholderPage title="Чати" uc="UC-09" />} />
+            <Route path="profile" element={<PlaceholderPage title="Мій профіль" uc="UC-04" />} />
+          </Route>
         </Route>
 
         <Route element={<RequireAuth role="ADMIN" />}>

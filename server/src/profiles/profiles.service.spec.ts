@@ -403,3 +403,18 @@ describe('ProfilesService.deleteAccount', () => {
     expect(files.remove).not.toHaveBeenCalled();
   });
 });
+
+describe('ProfilesService.listPhotos', () => {
+  it('повертає свої фото за position з url', async () => {
+    prisma.photo.findMany.mockResolvedValue([photo('a', 0), photo('b', 1)]);
+
+    await expect(service.listPhotos('u1')).resolves.toEqual([
+      { id: 'a', url: '/uploads/a.jpg', position: 0 },
+      { id: 'b', url: '/uploads/b.jpg', position: 1 },
+    ]);
+    expect(prisma.photo.findMany).toHaveBeenCalledWith({
+      where: { userId: 'u1' },
+      orderBy: { position: 'asc' },
+    });
+  });
+});

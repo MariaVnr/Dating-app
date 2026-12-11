@@ -10,6 +10,11 @@ export const PARTNER_AGE_MIN = 18;
 export const PARTNER_AGE_MAX = 99;
 /** FR-24: у профілі від 1 до 6 фото. */
 export const PHOTOS_MAX = 6;
+/**
+ * Сервер перевіряє сам (сигнатура файлу, MAX_PHOTO_MB з .env; за замовчуванням теж 5).
+ */
+export const PHOTO_MIME_TYPES = ['image/jpeg', 'image/png'];
+export const PHOTO_MAX_MB = 5;
 
 const partnerAge = z
   .number('Вкажіть вік числом')
@@ -45,6 +50,12 @@ const AGE_RANGE_ERROR = {
   path: ['ageMax'], // помилку показуємо біля поля «до»
   message: AGE_RANGE_MESSAGE,
 };
+
+/**
+ * Частина 1 форми створення анкети (ім'я, місто, «про себе») — ті самі правила полів,
+ * щоб кнопка «Далі» вмикалась лише тоді, коли ці поля пройдуть і повну схему.
+ */
+export const profileBasicsSchema = profileFields.pick({ name: true, city: true, bio: true });
 
 /** UC-15 / FR-24: створення анкети — усі поля обов'язкові. */
 export const createProfileSchema = profileFields.refine(

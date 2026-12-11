@@ -18,11 +18,15 @@ import {
   type CreateProfileDto,
   type UpdateProfileDto,
 } from '@dating/shared';
+import { ForbiddenMessage, Roles } from '../common/decorators/roles.decorator';
 import { CurrentUser, type JwtPayload } from '../common/decorators/current-user.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import type { UploadedImage } from '../files/file-storage.service';
 import { PHOTO_FIELD, PhotoUploadErrorsInterceptor } from './photo-upload-errors.interceptor';
 import { ProfilesService } from './profiles.service';
+
+/** Текст 403, коли адміністратор намагається створити анкету або завантажити фото. */
+export const ADMIN_NO_PROFILE = 'Адміністратор не створює анкету';
 
 /** /api/profiles — анкета, редагування, фото, видалення профілю (UC-04, UC-06, UC-15, UC-16; FR-6…FR-8, FR-13, FR-24). */
 @Controller('profiles')
@@ -31,6 +35,8 @@ export class ProfilesController {
 
   /** UC-15: POST /api/profiles/me -> 201 ProfileView; 409 — анкета вже є, 400 — немає фото. */
   @Post('me')
+  @Roles('USER') // анкета для знайомств — лише для звичайних користувачів
+  @ForbiddenMessage(ADMIN_NO_PROFILE)
   create(
     @CurrentUser() user: JwtPayload,
     @Body(new ZodValidationPipe(createProfileSchema)) dto: CreateProfileDto,
@@ -60,12 +66,20 @@ export class ProfilesController {
     return this.profilesService.deleteAccount(user.sub);
   }
 
+  /** GET /api/profiles/me/photos -> 200 [{ id, url, position }] за position; анкета не потрібна. */
+  @Get('me/photos')
+  listPhotos(@CurrentUser() user: JwtPayload) {
+    return this.profilesService.listPhotos(user.sub);
+  }
+
   /**
    * POST /api/profiles/me/photos (multipart/form-data, поле "photo") -> 201 { id, url, position }.
    * FileInterceptor (multer) читає файл у пам'ять з лімітом розміру з MulterModule;
    * PhotoUploadErrorsInterceptor стоїть першим, щоб перехопити його помилку 413.
    */
   @Post('me/photos')
+  @Roles('USER') // фото — частина анкети; адміністратор її не має
+  @ForbiddenMessage(ADMIN_NO_PROFILE)
   @UseInterceptors(PhotoUploadErrorsInterceptor, FileInterceptor(PHOTO_FIELD))
   uploadPhoto(
     @CurrentUser() user: JwtPayload,

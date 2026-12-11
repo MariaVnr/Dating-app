@@ -31,9 +31,13 @@ export function useFormValidation<S extends z.ZodType>(schema: S, values: unknow
     /** Для <form onBlur>: подія blur спливає від будь-якого поля, name каже, якого саме. */
     handleBlur: (e: FocusEvent<HTMLFormElement>) => {
       // React типізує target як саму форму, але насправді це поле, з якого пішов фокус.
-      // instanceof перевіряє це під час виконання (кнопка-око — не input, її пропускаємо)
+      // instanceof перевіряє це під час виконання (кнопки — не поля, їх пропускаємо)
       const field: EventTarget = e.target;
-      if (field instanceof HTMLInputElement && field.name && !touched[field.name]) {
+      const isField =
+        field instanceof HTMLInputElement ||
+        field instanceof HTMLSelectElement ||
+        field instanceof HTMLTextAreaElement;
+      if (isField && field.name && !touched[field.name]) {
         setTouched({ ...touched, [field.name]: true });
       }
     },

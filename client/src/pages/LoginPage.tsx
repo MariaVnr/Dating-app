@@ -9,6 +9,7 @@ import { LockIcon, MailIcon } from '../components/icons';
 import { ME_KEY, useStartSession } from '../hooks/auth';
 import { useFormValidation } from '../hooks/useFormValidation';
 import { apiFieldErrors, errorMessage } from '../utils/form';
+import { homePathFor } from '../utils/home-path';
 
 /** UC-02: вхід за email і паролем. */
 export function LoginPage() {
@@ -31,7 +32,8 @@ export function LoginPage() {
     },
     onSuccess: (me) => {
       if (from) navigate(from.pathname + from.search, { replace: true });
-      else navigate(me.hasProfile ? '/feed' : '/profile', { replace: true });
+      // Без збереженої сторінки — стартова за роллю й наявністю анкети
+      else navigate(homePathFor(me), { replace: true });
     },
     onError: async (error, dto) => {
       validation.setServerErrors(apiFieldErrors(error));

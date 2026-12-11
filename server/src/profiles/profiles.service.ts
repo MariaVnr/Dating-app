@@ -201,6 +201,15 @@ export class ProfilesService {
 
   // ---------- Фото ----------
 
+  /** Свої фото за position. Працює й до створення анкети — фото належать User. */
+  async listPhotos(userId: string): Promise<PhotoView[]> {
+    const photos = await this.prisma.photo.findMany({
+      where: { userId },
+      orderBy: { position: 'asc' },
+    });
+    return photos.map((p) => this.toPhotoView(p));
+  }
+
   /**
    * Додає фото в кінець списку
    */

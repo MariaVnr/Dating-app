@@ -22,11 +22,17 @@ export function Layout() {
         <nav>
           {token ? (
             <>
-              <NavLink to="/feed">Рекомендації</NavLink>
-              <NavLink to="/likes">Лайки</NavLink>
-              <NavLink to="/chats">Чати</NavLink>
-              <NavLink to="/profile">Профіль</NavLink>
-              {me.data?.role === 'ADMIN' && <NavLink to="/admin">Адміністрування</NavLink>}
+              {/* Адміністратор не знайомиться: лише його розділ; решта — навігація користувача */}
+              {me.data?.role === 'ADMIN' ? (
+                <NavLink to="/admin">Адміністрування</NavLink>
+              ) : (
+                <>
+                  <NavLink to="/feed">Рекомендації</NavLink>
+                  <NavLink to="/likes">Лайки</NavLink>
+                  <NavLink to="/chats">Чати</NavLink>
+                  <NavLink to="/profile">Профіль</NavLink>
+                </>
+              )}
               <button className="btn-outline" onClick={handleLogout}>
                 Вийти
               </button>

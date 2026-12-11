@@ -1,4 +1,10 @@
-import { UA_CITIES, calculateAge, createProfileSchema, updateProfileSchema } from '@dating/shared';
+import {
+  UA_CITIES,
+  calculateAge,
+  createProfileSchema,
+  profileBasicsSchema,
+  updateProfileSchema,
+} from '@dating/shared';
 import { z } from 'zod';
 
 /** Правильна анкета; у тестах змінюємо одне поле й дивимось, на якому полі помилка. */
@@ -109,5 +115,17 @@ describe('calculateAge — день народження відносно сьо
   it('18 років сьогодні — уже можна реєструватись; завтра — ще ні', () => {
     expect(calculateAge(new Date('2008-12-11'), now)).toBe(18);
     expect(calculateAge(new Date('2008-12-12'), now)).toBe(17);
+  });
+});
+
+describe('profileBasicsSchema (частина 1 форми)', () => {
+  it('перевіряє лише ім’я, місто й «про себе»', () => {
+    expect(profileBasicsSchema.safeParse({ name: 'Марія', city: 'Київ', bio: '' }).success).toBe(
+      true,
+    );
+    expect(errorFields(profileBasicsSchema, { name: 'М', city: '', bio: '' })).toEqual([
+      'name',
+      'city',
+    ]);
   });
 });
