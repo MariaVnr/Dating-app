@@ -11,6 +11,7 @@ import { PlaceholderPage } from './pages/PlaceholderPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { OnboardingPage } from './pages/onboarding/OnboardingPage';
 import { ProfilePage } from './pages/profile/ProfilePage';
+import { FeedPage } from './pages/feed/FeedPage';
 
 export function App() {
   return (
@@ -61,7 +62,7 @@ export function App() {
         <Route element={<RequireAuth />}>
           {/* Без анкети — на /onboarding */}
           <Route element={<RequireProfile />}>
-            <Route path="feed" element={<PlaceholderPage title="Рекомендації" uc="UC-05" />} />
+            <Route path="feed" element={<FeedPage />} />
             <Route path="likes" element={<PlaceholderPage title="Отримані лайки" uc="UC-14" />} />
             <Route path="chats" element={<PlaceholderPage title="Чати" uc="UC-09" />} />
             <Route path="profile" element={<ProfilePage />} />

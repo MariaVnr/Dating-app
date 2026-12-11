@@ -5,13 +5,13 @@ import {
   INTERESTS_MAX,
   INTERESTS_MIN,
   type DatingGoal,
-  type Gender,
   type InterestView,
 } from '@dating/shared';
 import { useInterests } from '../../hooks/profile';
 import { errorMessage } from '../../utils/form';
 import { AgeRange } from '../AgeRange';
 import { AlertError } from '../Field';
+import { SeekingSwitch } from '../SeekingSwitch';
 import { HeartIcon, MessageIcon, SparklesIcon, UsersIcon } from '../icons';
 import type { ProfileFormValues } from './values';
 
@@ -22,13 +22,6 @@ const GOAL_DETAILS: Record<DatingGoal, { text: string; icon: ReactNode }> = {
   FRIENDSHIP: { text: 'Нові друзі зі спільними інтересами', icon: <UsersIcon /> },
   COMMUNICATION: { text: 'Просто поговорити й познайомитись', icon: <MessageIcon /> },
 };
-
-/** «Кого шукаю»: значення радіокнопки → preferredGender (ALL — це null, «усі»). */
-const SEEKING: { value: Gender | 'ALL'; label: string }[] = [
-  { value: 'MALE', label: 'Чоловіків' },
-  { value: 'FEMALE', label: 'Жінок' },
-  { value: 'ALL', label: 'Усіх' },
-];
 
 /** Інтереси, згруповані за category; сервер уже відсортував їх за категорією й назвою. */
 function groupByCategory(interests: InterestView[]): [string, InterestView[]][] {
@@ -122,20 +115,10 @@ export function PreferenceFields({
       <div className="onb-row-2">
         <fieldset className="onb-section">
           <legend className="onb-section-title">Кого шукаю</legend>
-          <div className="segmented">
-            {SEEKING.map(({ value, label }) => (
-              <label key={value}>
-                <input
-                  type="radio"
-                  name="preferredGender"
-                  value={value}
-                  checked={(values.preferredGender ?? 'ALL') === value}
-                  onChange={() => onChange({ preferredGender: value === 'ALL' ? null : value })}
-                />
-                {label}
-              </label>
-            ))}
-          </div>
+          <SeekingSwitch
+            value={values.preferredGender}
+            onChange={(preferredGender) => onChange({ preferredGender })}
+          />
         </fieldset>
 
         <fieldset className="onb-section">
