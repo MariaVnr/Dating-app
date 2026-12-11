@@ -38,9 +38,12 @@ const profileFields = z.object({
   ageMax: partnerAge,
 });
 
+/** Текст експортуємо: сервер повторює цю перевірку, коли в PATCH прийшла лише одна межа. */
+export const AGE_RANGE_MESSAGE = 'Мінімальний вік не може бути більшим за максимальний';
+
 const AGE_RANGE_ERROR = {
   path: ['ageMax'], // помилку показуємо біля поля «до»
-  message: 'Мінімальний вік не може бути більшим за максимальний',
+  message: AGE_RANGE_MESSAGE,
 };
 
 /** UC-15 / FR-24: створення анкети — усі поля обов'язкові. */
@@ -80,19 +83,20 @@ export interface PhotoView {
 
 /** Анкета у відповіді сервера (GET/POST/PATCH /api/profiles/me). */
 export interface ProfileView {
-  userId: string;
-  // з реєстрації, у анкеті не змінюються (крім імені)
+  // з User (реєстрація); у анкеті змінюється лише ім'я
   name: string;
+  email: string;
   birthDate: string; // «РРРР-ММ-ДД»
-  age: number;
+  age: number; // повних років, рахує сервер (calculateAge)
   gender: Gender;
-  // з анкети
+  // з Profile
   city: string;
   bio: string;
   goal: DatingGoal;
-  preferredGender: Gender | null;
+  preferredGender: Gender | null; // null — «усі»
   ageMin: number;
   ageMax: number;
-  interests: InterestView[];
-  photos: PhotoView[];
+  maxDistanceKm: number;
+  interests: InterestView[]; // за категорією, потім за назвою
+  photos: PhotoView[]; // за position, перше — головне
 }

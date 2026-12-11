@@ -1,8 +1,34 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import type { Photo, Prisma } from '@prisma/client';
-import { PHOTOS_MAX, type InterestView, type PhotoView } from '@dating/shared';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma, type Photo } from '@prisma/client';
+import {
+  AGE_RANGE_MESSAGE,
+  calculateAge,
+  PHOTOS_MAX,
+  UA_CITIES,
+  type CityName,
+  type CreateProfileDto,
+  type InterestView,
+  type PhotoView,
+  type ProfileView,
+  type UpdateProfileDto,
+} from '@dating/shared';
 import { FileStorageService, type UploadedImage } from '../files/file-storage.service';
 import { PrismaService } from '../prisma/prisma.service';
+
+/** Назва міста і його координати для Profile. Назву вже перевірила схема (z.enum), тому місто є в списку. */
+function cityCoordinates(name: CityName) {
+  const city = UA_CITIES.find((c) => c.name === name)!;
+  return { city: city.name, latitude: city.lat, longitude: city.lng };
+}
+
+function fieldError(field: string, message: string): BadRequestException {
+  return new BadRequestException({ message, errors: { [field]: [message] } });
+}
 
 /** анкета, редагування, фото, видалення профілю (UC-04, UC-06, UC-15, UC-16; FR-6…FR-8, FR-13, FR-24). */
 @Injectable()
@@ -20,7 +46,148 @@ export class ProfilesService {
     });
   }
 
-  // ---------- Фото (FR-24: від 1 до 6) ----------
+  // ---------- Анкета ----------
+
+  /** UC-15: створення анкети*/
+  async createProfile(userId: string, dto: CreateProfileDto): Promise<ProfileView> {
+    await this.prisma
+      .$transaction(async (tx) => {
+        const existing = await tx.profile.findUnique({
+          where: { userId },
+          select: { userId: true },
+        });
+        if (existing) throw new ConflictException('Анкету вже створено');
+
+        // Фото завантажуються раніше окремими запитами (вони належать User)
+        if ((await tx.photo.count({ where: { userId } })) === 0) {
+          throw new BadRequestException('Додайте хоча б одне фото');
+        }
+        await this.assertInterestsExist(tx, dto.interestIds);
+
+        await tx.user.update({ where: { id: userId }, data: { name: dto.name } });
+        await tx.profile.create({
+          data: {
+            userId,
+            ...cityCoordinates(dto.city),
+            bio: dto.bio,
+            goal: dto.goal,
+            preferredGender: dto.preferredGender,
+            ageMin: dto.ageMin,
+            ageMax: dto.ageMax,
+            // Вкладений запис: Prisma створить рядки ProfileInterest разом з Profile
+            interests: { create: dto.interestIds.map((interestId) => ({ interestId })) },
+          },
+        });
+      })
+      .catch((error: unknown) => {
+        // Два одночасні запити: обидва пройшли перевірку вище, другий упирається в унікальний userId
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+          throw new ConflictException('Анкету вже створено');
+        }
+        throw error;
+      });
+    return this.getProfileView(userId);
+  }
+
+  /** UC-04: редагування. Змінюються лише передані поля. */
+  async updateProfile(userId: string, dto: UpdateProfileDto): Promise<ProfileView> {
+    await this.prisma.$transaction(async (tx) => {
+      const profile = await tx.profile.findUnique({
+        where: { userId },
+        select: { ageMin: true, ageMax: true },
+      });
+      if (!profile) throw new NotFoundException('Анкету ще не створено');
+
+      // Схема порівнює межі, лише якщо прийшли обидві; одну порівнюємо зі збереженою
+      const ageMin = dto.ageMin ?? profile.ageMin;
+      const ageMax = dto.ageMax ?? profile.ageMax;
+      if (ageMin > ageMax) throw fieldError('ageMax', AGE_RANGE_MESSAGE);
+
+      if (dto.name !== undefined) {
+        await tx.user.update({ where: { id: userId }, data: { name: dto.name } });
+      }
+
+      // interestIds повністю замінює список: старі зв'язки видаляємо, нові створюємо
+      if (dto.interestIds !== undefined) {
+        await this.assertInterestsExist(tx, dto.interestIds);
+        await tx.profileInterest.deleteMany({ where: { profileId: userId } });
+        await tx.profileInterest.createMany({
+          data: dto.interestIds.map((interestId) => ({ profileId: userId, interestId })),
+        });
+      }
+
+      // Поле зі значенням undefined Prisma пропускає (не змінює), а null — записує.
+      // Тому preferredGender: null («усі») збережеться, а не передане поле лишиться як було.
+      await tx.profile.update({
+        where: { userId },
+        data: {
+          ...(dto.city !== undefined && cityCoordinates(dto.city)),
+          bio: dto.bio,
+          goal: dto.goal,
+          preferredGender: dto.preferredGender,
+          ageMin: dto.ageMin,
+          ageMax: dto.ageMax,
+        },
+      });
+    });
+    return this.getProfileView(userId);
+  }
+
+  /**
+   * Анкета у форматі відповіді (ProfileView) — один запит з усіма зв'язками.
+   * Нею закінчуються GET, POST і PATCH /api/profiles/me.
+   */
+  async getProfileView(userId: string): Promise<ProfileView> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        name: true,
+        email: true,
+        birthDate: true,
+        gender: true,
+        photos: { orderBy: { position: 'asc' } },
+        profile: {
+          include: {
+            interests: {
+              include: { interest: true },
+              orderBy: [{ interest: { category: 'asc' } }, { interest: { name: 'asc' } }],
+            },
+          },
+        },
+      },
+    });
+    if (!user?.profile) throw new NotFoundException('Анкету ще не створено');
+    const { profile } = user;
+
+    return {
+      name: user.name,
+      email: user.email,
+      birthDate: user.birthDate.toISOString().slice(0, 10), // «РРРР-ММ-ДД»
+      age: calculateAge(user.birthDate),
+      gender: user.gender,
+      city: profile.city,
+      bio: profile.bio,
+      goal: profile.goal,
+      preferredGender: profile.preferredGender,
+      ageMin: profile.ageMin,
+      ageMax: profile.ageMax,
+      maxDistanceKm: profile.maxDistanceKm,
+      interests: profile.interests.map(({ interest }) => ({
+        id: interest.id,
+        name: interest.name,
+        category: interest.category,
+      })),
+      photos: user.photos.map((p) => this.toPhotoView(p)),
+    };
+  }
+
+  /** Усі id мають бути в словнику: якщо знайдено менше, ніж передано, — є невідомий. */
+  private async assertInterestsExist(tx: Prisma.TransactionClient, ids: number[]): Promise<void> {
+    const found = await tx.interest.count({ where: { id: { in: ids } } });
+    if (found !== ids.length) throw fieldError('interestIds', 'Невідомий інтерес');
+  }
+
+  // ---------- Фото ----------
 
   /**
    * Додає фото в кінець списку
@@ -28,40 +195,44 @@ export class ProfilesService {
   async addPhoto(userId: string, file: UploadedImage | undefined): Promise<PhotoView> {
     if (!file) throw new BadRequestException('Додайте фото');
 
-    // Ліміт перевіряємо до запису на диск, щоб не зберігати зайвий файл
-    const count = await this.prisma.photo.count({ where: { userId } });
-    if (count >= PHOTOS_MAX) {
-      throw new BadRequestException(`Можна завантажити не більше ${PHOTOS_MAX} фото`);
-    }
-
-    const fileName = await this.files.save(file); // тут перевірка JPEG/PNG і розміру
+    // Спершу файл — на диск (тут перевірка формату й розміру). Рахувати фото до цього
+    // не можна: поки ми пишемо файл, паралельний запит устиг би додати своє.
+    const fileName = await this.files.save(file);
     try {
-      const photo = await this.prisma.photo.create({
-        data: { userId, fileName, position: count }, // нове фото — останнє
+      const photo = await this.prisma.$transaction(async (tx) => {
+        await this.lockUser(tx, userId); // інші запити цього користувача чекають тут
+        const count = await tx.photo.count({ where: { userId } });
+        if (count >= PHOTOS_MAX) {
+          throw new BadRequestException(`Можна завантажити не більше ${PHOTOS_MAX} фото`);
+        }
+        // нове фото — останнє
+        return tx.photo.create({ data: { userId, fileName, position: count } });
       });
       return this.toPhotoView(photo);
     } catch (error) {
-      await this.files.remove(fileName); // запис у БД не вдався — файл на диску не потрібен
+      // Транзакція не вдалась (ліміт або помилка БД) — файл на диску нікому не потрібен
+      await this.files.remove(fileName);
       throw error;
     }
   }
 
   /** Видаляє своє фото, решту перенумеровує 0..n-1. */
   async deletePhoto(userId: string, photoId: string): Promise<void> {
-    const photo = await this.findOwnPhoto(userId, photoId);
+    // Перевірка «хоча б одне фото», видалення і перенумерація — в одній транзакції з блокуванням:
+    // інакше два паралельні DELETE обидва побачили б 2 фото і видалили обидва
+    const photo = await this.prisma.$transaction(async (tx) => {
+      await this.lockUser(tx, userId);
+      const own = await this.findOwnPhoto(tx, userId, photoId);
 
-    // Поки анкети немає, можна видалити всі фото; у створеній анкеті має лишитися хоча б одне
-    const [count, profile] = await Promise.all([
-      this.prisma.photo.count({ where: { userId } }),
-      this.prisma.profile.findUnique({ where: { userId }, select: { userId: true } }),
-    ]);
-    if (profile && count <= 1) throw new BadRequestException('Має залишитися хоча б одне фото');
+      // Поки анкети немає, можна видалити всі фото; у створеній анкеті має лишитися хоча б одне
+      const count = await tx.photo.count({ where: { userId } });
+      const profile = await tx.profile.findUnique({ where: { userId }, select: { userId: true } });
+      if (profile && count <= 1) throw new BadRequestException('Має залишитися хоча б одне фото');
 
-    // Видалення і перенумерація — разом: або все, або нічого
-    await this.prisma.$transaction(async (tx) => {
-      await tx.photo.delete({ where: { id: photo.id } });
+      await tx.photo.delete({ where: { id: own.id } });
       const rest = await tx.photo.findMany({ where: { userId }, orderBy: { position: 'asc' } });
       await this.renumber(tx, rest);
+      return own;
     });
     // Файл прибираємо після успішної транзакції: якщо вона впаде, фото лишиться цілим
     await this.files.remove(photo.fileName);
@@ -70,6 +241,7 @@ export class ProfilesService {
   /** Робить фото головним (position 0); решта зсуваються, зберігаючи свій порядок. */
   async setMainPhoto(userId: string, photoId: string): Promise<PhotoView[]> {
     const photos = await this.prisma.$transaction(async (tx) => {
+      await this.lockUser(tx, userId); // щоб паралельне додавання/видалення не збило позиції
       const all = await tx.photo.findMany({ where: { userId }, orderBy: { position: 'asc' } });
       const main = all.find((p) => p.id === photoId);
       if (!main) throw new NotFoundException('Фото не знайдено');
@@ -82,10 +254,34 @@ export class ProfilesService {
   }
 
   /** Фото поточного користувача або 404 — і для чужого, і для неіснуючого (не підказуємо, що id існує). */
-  private async findOwnPhoto(userId: string, photoId: string): Promise<Photo> {
-    const photo = await this.prisma.photo.findFirst({ where: { id: photoId, userId } });
+  private async findOwnPhoto(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    photoId: string,
+  ): Promise<Photo> {
+    const photo = await tx.photo.findFirst({ where: { id: photoId, userId } });
     if (!photo) throw new NotFoundException('Фото не знайдено');
     return photo;
+  }
+
+  /**
+   * Блокує рядок користувача до кінця поточної транзакції.
+   *
+   * SELECT ... FOR UPDATE у PostgreSQL ставить на знайдений рядок блокування: інша транзакція,
+   * що виконає такий самий FOR UPDATE для цього ж рядка, чекатиме, доки перша не завершиться
+   * (COMMIT або ROLLBACK). Так операції з фото одного користувача йдуть строго по черзі:
+   * наступна бачить уже збережені зміни попередньої, і count завжди актуальний.
+   *
+   * Блокуємо саме User, бо блокувати треба те, що вже існує: нові рядки Photo,
+   * які створюють паралельні запити, ще не існують, тож FOR UPDATE по Photo їх не зачепив би.
+   * Рядок User є завжди і однаковий для всіх запитів цього користувача — це спільний «замок».
+   * Запити різних користувачів блокують різні рядки й одне одного не чекають.
+   *
+   * $queryRaw з шаблонним рядком передає userId як параметр запиту, а не вставляє текстом —
+   * SQL-ін'єкції бути не може.
+   */
+  private async lockUser(tx: Prisma.TransactionClient, userId: string): Promise<void> {
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
   }
 
   /** Записує position = індекс у масиві; оновлює лише ті фото, у яких позиція змінилась. */

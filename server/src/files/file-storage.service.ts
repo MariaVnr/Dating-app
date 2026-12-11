@@ -4,8 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { Env } from '../config/env';
-
-const EXTENSIONS: Record<string, string> = { 'image/jpeg': '.jpg', 'image/png': '.png' };
+import { detectImageType, IMAGE_EXTENSIONS } from './image-type';
 
 export interface UploadedImage {
   buffer: Buffer;
@@ -28,12 +27,16 @@ export class FileStorageService implements OnModuleInit {
     await mkdir(this.dir, { recursive: true });
   }
 
-  /** Перевіряє формат (JPEG/PNG) і розмір, зберігає файл, повертає згенероване ім'я. */
+  /** Перевіряє формат (JPEG/PNG за вмістом) і розмір, зберігає файл, повертає згенероване ім'я. */
   async save(file: UploadedImage): Promise<string> {
-    const ext = EXTENSIONS[file.mimetype];
-    if (!ext) throw new BadRequestException('Дозволені лише фото у форматі JPEG або PNG');
+    // Формат — за першими байтами файлу. Заявлений клієнтом mimetype має з ним збігатися:
+    // текст з типом image/png або PNG, надісланий як image/jpeg, відхиляємо
+    const type = detectImageType(file.buffer);
+    if (!type || type !== file.mimetype) {
+      throw new BadRequestException('Дозволені лише фото у форматі JPEG або PNG');
+    }
     if (file.size > this.maxBytes) throw this.tooLargeError();
-    const fileName = `${randomUUID()}${ext}`;
+    const fileName = `${randomUUID()}${IMAGE_EXTENSIONS[type]}`;
     await writeFile(join(this.dir, fileName), file.buffer);
     return fileName;
   }

@@ -1,6 +1,8 @@
 import {
+  Body,
   Controller,
   Delete,
+  Get,
   HttpCode,
   HttpStatus,
   Param,
@@ -10,9 +12,16 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import {
+  createProfileSchema,
+  updateProfileSchema,
+  type CreateProfileDto,
+  type UpdateProfileDto,
+} from '@dating/shared';
 import { CurrentUser, type JwtPayload } from '../common/decorators/current-user.decorator';
+import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import type { UploadedImage } from '../files/file-storage.service';
-import { PhotoUploadErrorsInterceptor } from './photo-upload-errors.interceptor';
+import { PHOTO_FIELD, PhotoUploadErrorsInterceptor } from './photo-upload-errors.interceptor';
 import { ProfilesService } from './profiles.service';
 
 /** /api/profiles — анкета, редагування, фото, видалення профілю (UC-04, UC-06, UC-15, UC-16; FR-6…FR-8, FR-13, FR-24). */
@@ -20,13 +29,37 @@ import { ProfilesService } from './profiles.service';
 export class ProfilesController {
   constructor(private readonly profilesService: ProfilesService) {}
 
+  /** UC-15: POST /api/profiles/me -> 201 ProfileView; 409 — анкета вже є, 400 — немає фото. */
+  @Post('me')
+  create(
+    @CurrentUser() user: JwtPayload,
+    @Body(new ZodValidationPipe(createProfileSchema)) dto: CreateProfileDto,
+  ) {
+    return this.profilesService.createProfile(user.sub, dto);
+  }
+
+  /** GET /api/profiles/me -> 200 ProfileView; 404 — анкету ще не створено. */
+  @Get('me')
+  getMine(@CurrentUser() user: JwtPayload) {
+    return this.profilesService.getProfileView(user.sub);
+  }
+
+  /** UC-04: PATCH /api/profiles/me (лише змінені поля) -> 200 ProfileView. */
+  @Patch('me')
+  update(
+    @CurrentUser() user: JwtPayload,
+    @Body(new ZodValidationPipe(updateProfileSchema)) dto: UpdateProfileDto,
+  ) {
+    return this.profilesService.updateProfile(user.sub, dto);
+  }
+
   /**
    * POST /api/profiles/me/photos (multipart/form-data, поле "photo") -> 201 { id, url, position }.
    * FileInterceptor (multer) читає файл у пам'ять з лімітом розміру з MulterModule;
    * PhotoUploadErrorsInterceptor стоїть першим, щоб перехопити його помилку 413.
    */
   @Post('me/photos')
-  @UseInterceptors(PhotoUploadErrorsInterceptor, FileInterceptor('photo'))
+  @UseInterceptors(PhotoUploadErrorsInterceptor, FileInterceptor(PHOTO_FIELD))
   uploadPhoto(
     @CurrentUser() user: JwtPayload,
     // Власний тип замість Express.Multer.File — щоб не додавати @types/multer

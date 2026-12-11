@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { calculateAge } from './age.js';
 import { GENDERS } from './enums.js';
 
 const MIN_AGE = 18;
@@ -9,15 +10,6 @@ const emailField = (message = 'Некоректний email') =>
 
 /** Ім'я: однакове правило в реєстрації (FR-3) і в анкеті (FR-24). */
 export const nameField = z.string().trim().min(2, "Ім'я надто коротке").max(50);
-
-function ageOn(date: Date, now = new Date()): number {
-  let age = now.getFullYear() - date.getFullYear();
-  const beforeBirthday =
-    now.getMonth() < date.getMonth() ||
-    (now.getMonth() === date.getMonth() && now.getDate() < date.getDate());
-  if (beforeBirthday) age--;
-  return age;
-}
 
 /** FR-3: реєстрація — email, пароль і підтвердження, ім'я, дата народження, стать. */
 export const registerSchema = z
@@ -33,7 +25,7 @@ export const registerSchema = z
     name: nameField,
     birthDate: z.coerce
       .date('Некоректна дата')
-      .refine((d) => ageOn(d) >= MIN_AGE, `Реєстрація дозволена з ${MIN_AGE} років`),
+      .refine((d) => calculateAge(d) >= MIN_AGE, `Реєстрація дозволена з ${MIN_AGE} років`),
     gender: z.enum(GENDERS, 'Оберіть стать'),
   })
   .refine((v) => v.password === v.confirmPassword, {

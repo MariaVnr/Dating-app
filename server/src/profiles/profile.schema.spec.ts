@@ -1,4 +1,4 @@
-import { UA_CITIES, createProfileSchema, updateProfileSchema } from '@dating/shared';
+import { UA_CITIES, calculateAge, createProfileSchema, updateProfileSchema } from '@dating/shared';
 import { z } from 'zod';
 
 /** Правильна анкета; у тестах змінюємо одне поле й дивимось, на якому полі помилка. */
@@ -76,5 +76,21 @@ describe('updateProfileSchema', () => {
   it('діапазон перевіряє лише тоді, коли передано обидві межі', () => {
     expect(errorFields(updateProfileSchema, { ageMin: 50 })).toEqual([]);
     expect(errorFields(updateProfileSchema, { ageMin: 50, ageMax: 30 })).toEqual(['ageMax']);
+  });
+});
+
+describe('calculateAge', () => {
+  const birth = new Date('2000-05-10');
+
+  it('рахує повні роки: до дня народження — на рік менше', () => {
+    expect(calculateAge(birth, new Date('2026-05-09'))).toBe(25);
+    expect(calculateAge(birth, new Date('2026-05-10'))).toBe(26);
+    expect(calculateAge(birth, new Date('2026-12-31'))).toBe(26);
+  });
+
+  it('народжені 29 лютого: у невисокосний рік рік додається з 1 березня', () => {
+    const leap = new Date('2004-02-29');
+    expect(calculateAge(leap, new Date('2023-02-28'))).toBe(18);
+    expect(calculateAge(leap, new Date('2023-03-01'))).toBe(19);
   });
 });
