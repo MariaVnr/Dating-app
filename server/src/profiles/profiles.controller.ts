@@ -53,6 +53,13 @@ export class ProfilesController {
     return this.profilesService.updateProfile(user.sub, dto);
   }
 
+  /** UC-16: DELETE /api/profiles/me -> 204; акаунт і все пов'язане видаляються назавжди. */
+  @Delete('me')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  remove(@CurrentUser() user: JwtPayload) {
+    return this.profilesService.deleteAccount(user.sub);
+  }
+
   /**
    * POST /api/profiles/me/photos (multipart/form-data, поле "photo") -> 201 { id, url, position }.
    * FileInterceptor (multer) читає файл у пам'ять з лімітом розміру з MulterModule;

@@ -8,7 +8,7 @@ import { ProfilesService } from './profiles.service';
 // Замість справжніх Prisma і FileStorageService — об'єкти з jest.fn()
 const prisma = {
   interest: { findMany: jest.fn(), count: jest.fn() },
-  user: { findUnique: jest.fn(), update: jest.fn() },
+  user: { findUnique: jest.fn(), update: jest.fn(), delete: jest.fn() },
   profile: { findUnique: jest.fn(), create: jest.fn(), update: jest.fn() },
   profileInterest: { deleteMany: jest.fn(), createMany: jest.fn() },
   photo: {
@@ -82,7 +82,7 @@ describe('ProfilesService.addPhoto', () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
-  it('вже 6 фото — 400, збережений файл видаляється', async () => {
+  it('7-ме фото (вже є 6) — 400, збережений файл видаляється', async () => {
     files.save.mockResolvedValue('new.jpg');
     prisma.photo.count.mockResolvedValue(6);
 
@@ -377,5 +377,29 @@ describe('ProfilesService.updateProfile', () => {
         { profileId: 'u1', interestId: 6 },
       ],
     });
+  });
+});
+
+describe('ProfilesService.deleteAccount', () => {
+  it('блокує User, видаляє його (решту — каскад у БД), потім файли фото з диска', async () => {
+    prisma.photo.findMany.mockResolvedValue([{ fileName: 'a.jpg' }, { fileName: 'b.png' }]);
+
+    await service.deleteAccount('u1');
+
+    expectLockedFirst(prisma.photo.findMany);
+    expect(prisma.user.delete).toHaveBeenCalledWith({ where: { id: 'u1' } });
+    expect(files.remove.mock.calls).toEqual([['a.jpg'], ['b.png']]);
+    // файли прибираються лише після видалення з БД
+    expect(files.remove.mock.invocationCallOrder[0]).toBeGreaterThan(
+      prisma.user.delete.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('помилка БД — файли лишаються на диску', async () => {
+    prisma.photo.findMany.mockResolvedValue([{ fileName: 'a.jpg' }]);
+    prisma.user.delete.mockRejectedValue(new Error('db'));
+
+    await expect(service.deleteAccount('u1')).rejects.toThrow('db');
+    expect(files.remove).not.toHaveBeenCalled();
   });
 });

@@ -94,3 +94,20 @@ describe('calculateAge', () => {
     expect(calculateAge(leap, new Date('2023-03-01'))).toBe(19);
   });
 });
+
+describe('calculateAge — день народження відносно сьогодні', () => {
+  const now = new Date('2026-12-11T12:00:00Z');
+
+  it('день народження сьогодні — рік уже додано', () => {
+    expect(calculateAge(new Date('2000-12-11'), now)).toBe(26);
+  });
+
+  it('день народження завтра — ще на рік менше', () => {
+    expect(calculateAge(new Date('2000-12-12'), now)).toBe(25);
+  });
+
+  it('18 років сьогодні — уже можна реєструватись; завтра — ще ні', () => {
+    expect(calculateAge(new Date('2008-12-11'), now)).toBe(18);
+    expect(calculateAge(new Date('2008-12-12'), now)).toBe(17);
+  });
+});

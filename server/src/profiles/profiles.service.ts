@@ -187,6 +187,18 @@ export class ProfilesService {
     if (found !== ids.length) throw fieldError('interestIds', 'Невідомий інтерес');
   }
 
+  // ---------- Видалення профілю ----------
+
+  async deleteAccount(userId: string): Promise<void> {
+    const fileNames = await this.prisma.$transaction(async (tx) => {
+      await this.lockUser(tx, userId);
+      const photos = await tx.photo.findMany({ where: { userId }, select: { fileName: true } });
+      await tx.user.delete({ where: { id: userId } });
+      return photos.map((p) => p.fileName);
+    });
+    await Promise.all(fileNames.map((name) => this.files.remove(name)));
+  }
+
   // ---------- Фото ----------
 
   /**
