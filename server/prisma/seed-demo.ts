@@ -334,7 +334,7 @@ async function clean(): Promise<number> {
 async function seed() {
   const interests = await prisma.interest.findMany({ select: { id: true } });
   if (interests.length === 0) {
-    throw new Error('Словник інтересів порожній — спершу npm run db:seed -w server');
+    throw new Error('Словник інтересів порожній - спершу npm run db:seed -w server');
   }
   await files.onModuleInit(); // створює UPLOAD_DIR, якщо її ще немає
 
@@ -407,7 +407,7 @@ async function seed() {
   );
   console.log(
     `Вхід: ${emailFor(1)} / пароль DEMO_PASSWORD (за замовчуванням Demo12345). ` +
-      `${emailFor(2)}–${emailFor(4)} уже лайкнули її — лайк у відповідь створить пару.`,
+      `${emailFor(2)} - ${emailFor(4)} уже лайкнули її - лайк у відповідь створить пару.`,
   );
 }
 

@@ -86,7 +86,7 @@ export function VerifyPage() {
     <form className="form" onSubmit={handleSubmit} onBlur={validation.handleBlur} noValidate>
       <Stepper current={2} />
       <Link to="/register" className="back-link">
-        ← Назад
+        {'<- Назад'}
       </Link>
       <div className="auth-head">
         <h1 className="auth-title">Підтвердіть e-mail</h1>

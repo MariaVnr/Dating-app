@@ -30,7 +30,7 @@ export function EmptyFeed({
       </h2>
       <p className="muted">
         Ви переглянули всі анкети, що відповідають вашим критеріям. Спробуйте розширити вік або
-        відстань — або загляньте пізніше.
+        відстань - або загляньте пізніше.
       </p>
 
       {update.isError && <AlertError>{errorMessage(update.error)}</AlertError>}

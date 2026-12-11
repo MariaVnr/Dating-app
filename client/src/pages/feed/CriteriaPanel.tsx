@@ -122,7 +122,7 @@ export function CriteriaPanel({
         <div className="criteria-label">
           <span>Вік</span>
           <b>
-            {form.ageMin} – {form.ageMax}
+            {form.ageMin} - {form.ageMax}
           </b>
         </div>
         <AgeRange

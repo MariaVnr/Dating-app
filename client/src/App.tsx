@@ -9,6 +9,9 @@ import { RegisterPage } from './pages/RegisterPage';
 import { VerifyPage } from './pages/VerifyPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { PrivacyPage } from './pages/PrivacyPage';
+import { RulesPage } from './pages/RulesPage';
+import { PublicLayout } from './components/PublicLayout';
 import { OnboardingPage } from './pages/onboarding/OnboardingPage';
 import { ProfilePage } from './pages/profile/ProfilePage';
 import { FeedPage } from './pages/feed/FeedPage';
@@ -32,7 +35,7 @@ export function App() {
         path="verify"
         element={
           <AuthLayout
-            title="Безпека — наш пріоритет"
+            title="Безпека - наш пріоритет"
             text="Одноразовий код підтверджує, що email належить саме вам."
           >
             <VerifyPage />
@@ -56,9 +59,15 @@ export function App() {
         <Route path="onboarding" element={<OnboardingPage />} />
       </Route>
 
-      <Route element={<Layout />}>
+      {/* Публічні сторінки: своя шапка і футер, доступні і гостю, і тому, хто увійшов.
+          Головна сама перенаправляє того, хто увійшов, на його стартову сторінку */}
+      <Route element={<PublicLayout />}>
         <Route index element={<HomePage />} />
+        <Route path="privacy" element={<PrivacyPage />} />
+        <Route path="rules" element={<RulesPage />} />
+      </Route>
 
+      <Route element={<Layout />}>
         <Route element={<RequireAuth />}>
           {/* Без анкети — на /onboarding */}
           <Route element={<RequireProfile />}>

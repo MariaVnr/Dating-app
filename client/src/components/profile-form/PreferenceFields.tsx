@@ -125,7 +125,7 @@ export function PreferenceFields({
           <legend className="onb-section-title">
             Вік партнера:{' '}
             <b>
-              {values.ageMin} – {values.ageMax}
+              {values.ageMin} - {values.ageMax}
             </b>
           </legend>
           <AgeRange

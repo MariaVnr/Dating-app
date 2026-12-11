@@ -105,8 +105,8 @@ export function FeedPage() {
                 <button
                   type="button"
                   className="feed-btn skip"
-                  aria-label="Пропустити (клавіша ←)"
-                  title="Пропустити (←)"
+                  aria-label="Пропустити (клавіша стрілка вліво)"
+                  title="Пропустити (клавіша стрілка вліво)"
                   disabled={busy}
                   onClick={() => handleRate('SKIP')}
                 >
@@ -115,8 +115,8 @@ export function FeedPage() {
                 <button
                   type="button"
                   className="feed-btn like"
-                  aria-label="Лайк (клавіша →)"
-                  title="Лайк (→)"
+                  aria-label="Лайк (клавіша стрілка вправо)"
+                  title="Лайк (клавіша стрілка вправо)"
                   disabled={busy}
                   onClick={() => handleRate('LIKE')}
                 >

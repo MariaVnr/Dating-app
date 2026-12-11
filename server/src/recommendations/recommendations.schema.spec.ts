@@ -25,10 +25,14 @@ describe('recommendationSettingsSchema', () => {
     expect(errors({ ...valid, preferredGender: 'FEMALE' })).toEqual({});
   });
 
-  it.each([9, 501, 50.5])('радіус %s км — помилка', (maxDistanceKm) => {
+  it.each([9, 501])('радіус %s км — помилка з межами', (maxDistanceKm) => {
     expect(errors({ ...valid, maxDistanceKm }).maxDistanceKm).toEqual([
-      expect.stringMatching(/Радіус|цілим/),
+      'Радіус пошуку - від 10 до 500 км',
     ]);
+  });
+
+  it('дробовий радіус — помилка', () => {
+    expect(errors({ ...valid, maxDistanceKm: 50.5 }).maxDistanceKm).toHaveLength(1);
   });
 
   it('межі радіуса 10 і 500 дозволені', () => {

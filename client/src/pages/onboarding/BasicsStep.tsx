@@ -35,7 +35,7 @@ export function BasicsStep({
       subtitle="Ці дані побачать інші користувачі. Поля з * обов'язкові."
       onBlur={validation.handleBlur}
       onSubmit={() => (canContinue ? onNext() : validation.touchAll())}
-      submitLabel="Далі →"
+      submitLabel="Далі ->"
       submitDisabled={!canContinue}
     >
       <div className="onb-columns">

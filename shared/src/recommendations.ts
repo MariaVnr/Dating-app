@@ -23,8 +23,8 @@ export const recommendationSettingsSchema = z
     maxDistanceKm: z
       .number('Вкажіть радіус числом')
       .int('Радіус має бути цілим числом')
-      .min(DISTANCE_MIN_KM, `Радіус пошуку — від ${DISTANCE_MIN_KM} до ${DISTANCE_MAX_KM} км`)
-      .max(DISTANCE_MAX_KM, `Радіус пошуку — від ${DISTANCE_MIN_KM} до ${DISTANCE_MAX_KM} км`),
+      .min(DISTANCE_MIN_KM, `Радіус пошуку - від ${DISTANCE_MIN_KM} до ${DISTANCE_MAX_KM} км`)
+      .max(DISTANCE_MAX_KM, `Радіус пошуку - від ${DISTANCE_MIN_KM} до ${DISTANCE_MAX_KM} км`),
     importance: z
       .object({ interests: importanceValue, goal: importanceValue, distance: importanceValue })
       // Усі нулі — ваги нема на що нормувати (ділення на 0)

@@ -47,7 +47,7 @@ export function OnboardingCard({
       {error}
       <footer className="onb-footer">
         <button type="button" className="link-btn" onClick={onBack} disabled={!onBack}>
-          ← Назад
+          {'<- Назад'}
         </button>
         <span className="onb-part">Частина {part} з 2</span>
         <button type="submit" className="btn primary onb-next" disabled={submitDisabled}>
