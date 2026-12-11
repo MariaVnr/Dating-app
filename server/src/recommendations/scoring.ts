@@ -157,6 +157,32 @@ export function hybrid(s: number, cf: number, a: number): number {
   return a * s + (1 - a) * cf;
 }
 
+/**
+ * Колаборативна оцінка кожного кандидата
+ */
+export function collaborativeScores(
+  userLikes: Iterable<string>,
+  neighbourLikes: Map<string, Set<string>>,
+  candidateIds: string[],
+  k: number = CF_NEIGHBOURS,
+): Map<string, number> {
+  const mine = new Set(userLikes);
+  // k сусідів з найбільшою схожістю; sim = 0 — не сусід (жодного спільного лайку)
+  const neighbours = [...neighbourLikes]
+    .map(([id, likes]) => ({ id, likes, sim: jaccard(mine, likes) }))
+    .filter((n) => n.sim > 0)
+    .sort((a, b) => b.sim - a.sim || a.id.localeCompare(b.id)) // за id — щоб порядок був сталий
+    .slice(0, k);
+
+  const simSum = neighbours.reduce((sum, n) => sum + n.sim, 0);
+  const scores = new Map<string, number>();
+  for (const c of candidateIds) {
+    const liked = neighbours.reduce((sum, n) => sum + (n.likes.has(c) ? n.sim : 0), 0);
+    scores.set(c, simSum === 0 ? 0 : liked / simSum);
+  }
+  return scores;
+}
+
 /** Факти про пару, з яких складаються пояснення для картки. */
 export interface MatchFacts {
   commonInterests: number;

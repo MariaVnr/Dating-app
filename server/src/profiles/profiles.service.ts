@@ -17,6 +17,7 @@ import {
   type ProfileView,
   type UpdateProfileDto,
 } from '@dating/shared';
+import { lockUser } from '../common/lock-user';
 import { FileStorageService, type UploadedImage } from '../files/file-storage.service';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -28,6 +29,25 @@ function cityCoordinates(name: CityName) {
 
 function fieldError(field: string, message: string): BadRequestException {
   return new BadRequestException({ message, errors: { [field]: [message] } });
+}
+
+/** Поля анкети, від яких залежать фільтри й оцінка рекомендацій. */
+const RECOMMENDATION_FIELDS = ['city', 'goal', 'preferredGender', 'ageMin', 'ageMax'] as const;
+
+/** Чи змінює dto (лише передані поля) щось, від чого залежить черга рекомендацій. */
+function affectsRecommendations(
+  current: Pick<ProfileView, (typeof RECOMMENDATION_FIELDS)[number]> & {
+    interests: { interestId: number }[];
+  },
+  dto: UpdateProfileDto,
+): boolean {
+  const changed = RECOMMENDATION_FIELDS.some(
+    (field) => dto[field] !== undefined && dto[field] !== current[field],
+  );
+  if (changed || dto.interestIds === undefined) return changed;
+  // Інтереси порівнюємо як множини: порядок не важливий
+  const old = new Set(current.interests.map((i) => i.interestId));
+  return dto.interestIds.length !== old.size || dto.interestIds.some((id) => !old.has(id));
 }
 
 /** анкета, редагування, фото, видалення профілю (UC-04, UC-06, UC-15, UC-16; FR-6…FR-8, FR-13, FR-24). */
@@ -94,9 +114,21 @@ export class ProfilesService {
     await this.prisma.$transaction(async (tx) => {
       const profile = await tx.profile.findUnique({
         where: { userId },
-        select: { ageMin: true, ageMax: true },
+        select: {
+          city: true,
+          goal: true,
+          preferredGender: true,
+          ageMin: true,
+          ageMax: true,
+          interests: { select: { interestId: true } },
+        },
       });
       if (!profile) throw new NotFoundException('Анкету ще не створено');
+
+      // Стара черга рахувалась за старими даними — після такої зміни її будуємо заново
+      if (affectsRecommendations(profile, dto)) {
+        await tx.recommendationQueueItem.deleteMany({ where: { userId } });
+      }
 
       // Схема порівнює межі, лише якщо прийшли обидві; одну порівнюємо зі збереженою
       const ageMin = dto.ageMin ?? profile.ageMin;
@@ -191,7 +223,7 @@ export class ProfilesService {
 
   async deleteAccount(userId: string): Promise<void> {
     const fileNames = await this.prisma.$transaction(async (tx) => {
-      await this.lockUser(tx, userId);
+      await lockUser(tx, userId);
       const photos = await tx.photo.findMany({ where: { userId }, select: { fileName: true } });
       await tx.user.delete({ where: { id: userId } });
       return photos.map((p) => p.fileName);
@@ -221,7 +253,7 @@ export class ProfilesService {
     const fileName = await this.files.save(file);
     try {
       const photo = await this.prisma.$transaction(async (tx) => {
-        await this.lockUser(tx, userId); // інші запити цього користувача чекають тут
+        await lockUser(tx, userId); // інші запити цього користувача чекають тут
         const count = await tx.photo.count({ where: { userId } });
         if (count >= PHOTOS_MAX) {
           throw new BadRequestException(`Можна завантажити не більше ${PHOTOS_MAX} фото`);
@@ -242,7 +274,7 @@ export class ProfilesService {
     // Перевірка «хоча б одне фото», видалення і перенумерація — в одній транзакції з блокуванням:
     // інакше два паралельні DELETE обидва побачили б 2 фото і видалили обидва
     const photo = await this.prisma.$transaction(async (tx) => {
-      await this.lockUser(tx, userId);
+      await lockUser(tx, userId);
       const own = await this.findOwnPhoto(tx, userId, photoId);
 
       // Поки анкети немає, можна видалити всі фото; у створеній анкеті має лишитися хоча б одне
@@ -262,7 +294,7 @@ export class ProfilesService {
   /** Робить фото головним (position 0); решта зсуваються, зберігаючи свій порядок. */
   async setMainPhoto(userId: string, photoId: string): Promise<PhotoView[]> {
     const photos = await this.prisma.$transaction(async (tx) => {
-      await this.lockUser(tx, userId); // щоб паралельне додавання/видалення не збило позиції
+      await lockUser(tx, userId); // щоб паралельне додавання/видалення не збило позиції
       const all = await tx.photo.findMany({ where: { userId }, orderBy: { position: 'asc' } });
       const main = all.find((p) => p.id === photoId);
       if (!main) throw new NotFoundException('Фото не знайдено');
@@ -283,26 +315,6 @@ export class ProfilesService {
     const photo = await tx.photo.findFirst({ where: { id: photoId, userId } });
     if (!photo) throw new NotFoundException('Фото не знайдено');
     return photo;
-  }
-
-  /**
-   * Блокує рядок користувача до кінця поточної транзакції.
-   *
-   * SELECT ... FOR UPDATE у PostgreSQL ставить на знайдений рядок блокування: інша транзакція,
-   * що виконає такий самий FOR UPDATE для цього ж рядка, чекатиме, доки перша не завершиться
-   * (COMMIT або ROLLBACK). Так операції з фото одного користувача йдуть строго по черзі:
-   * наступна бачить уже збережені зміни попередньої, і count завжди актуальний.
-   *
-   * Блокуємо саме User, бо блокувати треба те, що вже існує: нові рядки Photo,
-   * які створюють паралельні запити, ще не існують, тож FOR UPDATE по Photo їх не зачепив би.
-   * Рядок User є завжди і однаковий для всіх запитів цього користувача — це спільний «замок».
-   * Запити різних користувачів блокують різні рядки й одне одного не чекають.
-   *
-   * $queryRaw з шаблонним рядком передає userId як параметр запиту, а не вставляє текстом —
-   * SQL-ін'єкції бути не може.
-   */
-  private async lockUser(tx: Prisma.TransactionClient, userId: string): Promise<void> {
-    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
   }
 
   /** Записує position = індекс у масиві; оновлює лише ті фото, у яких позиція змінилась. */

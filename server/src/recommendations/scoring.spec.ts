@@ -4,6 +4,7 @@ import {
   ageScore,
   alpha,
   collaborativeEnabled,
+  collaborativeScores,
   contentScore,
   distanceScore,
   GOAL_COMPATIBILITY,
@@ -158,6 +159,34 @@ describe('alpha (3.8) і hybrid (3.7)', () => {
     expect(collaborativeEnabled(20, 3)).toBe(true);
     expect(collaborativeEnabled(19, 10)).toBe(false);
     expect(collaborativeEnabled(40, 2)).toBe(false);
+  });
+});
+
+describe('collaborativeScores (3.6)', () => {
+  const userLikes = ['a', 'b', 'c'];
+  const neighbours = new Map([
+    ['v1', new Set(['a', 'b', 'x'])],
+    ['v2', new Set(['c', 'y'])],
+    ['v3', new Set(['x', 'z'])],
+  ]);
+
+  it('CF = Σ sim·l / Σ sim по сусідах', () => {
+    const cf = collaborativeScores(userLikes, neighbours, ['x', 'y', 'z', 'w']);
+    expect(cf.get('x')).toBeCloseTo(0.5 / 0.75); // лайкнув лише v1 -> 2/3
+    expect(cf.get('y')).toBeCloseTo(0.25 / 0.75); // лайкнув лише v2-> 1/3
+    expect(cf.get('z')).toBe(0); // лайк v3 не враховується: v3 не сусід
+    expect(cf.get('w')).toBe(0); // ніхто не лайкнув
+  });
+
+  it('береться лише k найсхожіших сусідів', () => {
+    const cf = collaborativeScores(userLikes, neighbours, ['x', 'y'], 1); // лише v1
+    expect(cf.get('x')).toBe(1);
+    expect(cf.get('y')).toBe(0);
+  });
+
+  it('немає сусідів — CF = 0 для всіх', () => {
+    const cf = collaborativeScores(['q'], neighbours, ['x', 'y']);
+    expect([...cf.values()]).toEqual([0, 0]);
   });
 });
 

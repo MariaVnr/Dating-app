@@ -11,6 +11,7 @@ const prisma = {
   user: { findUnique: jest.fn(), update: jest.fn(), delete: jest.fn() },
   profile: { findUnique: jest.fn(), create: jest.fn(), update: jest.fn() },
   profileInterest: { deleteMany: jest.fn(), createMany: jest.fn() },
+  recommendationQueueItem: { deleteMany: jest.fn() },
   photo: {
     count: jest.fn(),
     create: jest.fn(),
@@ -317,7 +318,14 @@ describe('ProfilesService.createProfile', () => {
 
 describe('ProfilesService.updateProfile', () => {
   beforeEach(() => {
-    prisma.profile.findUnique.mockResolvedValue({ ageMin: 20, ageMax: 30 });
+    prisma.profile.findUnique.mockResolvedValue({
+      city: 'Київ',
+      goal: 'FRIENDSHIP',
+      preferredGender: null,
+      ageMin: 20,
+      ageMax: 30,
+      interests: [{ interestId: 1 }, { interestId: 2 }, { interestId: 3 }],
+    });
     prisma.interest.count.mockResolvedValue(3);
     prisma.user.findUnique.mockResolvedValue(userRow());
   });
@@ -376,6 +384,33 @@ describe('ProfilesService.updateProfile', () => {
         { profileId: 'u1', interestId: 5 },
         { profileId: 'u1', interestId: 6 },
       ],
+    });
+  });
+
+  describe('черга рекомендацій', () => {
+    const queueCleared = () => prisma.recommendationQueueItem.deleteMany.mock.calls.length > 0;
+
+    it.each([
+      ['місто', { city: 'Одеса' as const }],
+      ['ціль', { goal: 'COMMUNICATION' as const }],
+      ['бажана стать', { preferredGender: 'MALE' as const }],
+      ['вік', { ageMax: 40 }],
+      ['інтереси', { interestIds: [1, 2, 4] }],
+    ])('змінено %s — чергу очищено', async (_, dto) => {
+      await service.updateProfile('u1', dto);
+      expect(prisma.recommendationQueueItem.deleteMany).toHaveBeenCalledWith({
+        where: { userId: 'u1' },
+      });
+    });
+
+    it('змінено лише опис або імʼя — черга лишається', async () => {
+      await service.updateProfile('u1', { bio: 'Інший текст', name: 'Олена' });
+      expect(queueCleared()).toBe(false);
+    });
+
+    it('ті самі значення (інтереси в іншому порядку) — черга лишається', async () => {
+      await service.updateProfile('u1', { city: 'Київ', ageMin: 20, interestIds: [3, 1, 2] });
+      expect(queueCleared()).toBe(false);
     });
   });
 });
