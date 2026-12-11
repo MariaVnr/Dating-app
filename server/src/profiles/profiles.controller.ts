@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -7,7 +6,6 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   UploadedFile,
@@ -22,6 +20,7 @@ import {
 } from '@dating/shared';
 import { ForbiddenMessage, Roles } from '../common/decorators/roles.decorator';
 import { CurrentUser, type JwtPayload } from '../common/decorators/current-user.decorator';
+import { uuidPipe } from '../common/pipes/uuid.pipe';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import type { UploadedImage } from '../files/file-storage.service';
 import { ProfileCardService } from '../recommendations/profile-card.service';
@@ -67,13 +66,7 @@ export class ProfilesController {
   @ForbiddenMessage(ADMIN_NO_VIEW)
   getOne(
     @CurrentUser() user: JwtPayload,
-    @Param(
-      'userId',
-      new ParseUUIDPipe({
-        exceptionFactory: () => new BadRequestException('Некоректний ідентифікатор анкети'),
-      }),
-    )
-    userId: string,
+    @Param('userId', uuidPipe('Некоректний ідентифікатор анкети')) userId: string,
   ) {
     return this.profileCards.details(user.sub, userId);
   }
@@ -89,6 +82,8 @@ export class ProfilesController {
 
   /** UC-16: DELETE /api/profiles/me -> 204; акаунт і все пов'язане видаляються назавжди. */
   @Delete('me')
+  @Roles('USER') // адміністратор лишається в системі: його обліковий запис не видаляється
+  @ForbiddenMessage('Обліковий запис адміністратора не можна видалити')
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(@CurrentUser() user: JwtPayload) {
     return this.profilesService.deleteAccount(user.sub);

@@ -19,6 +19,7 @@ import {
   type ResendOtpDto,
   type VerifyOtpDto,
 } from '@dating/shared';
+import { ensureNotBlocked } from '../common/blocking';
 import type { JwtPayload } from '../common/decorators/current-user.decorator';
 import { Env } from '../config/env';
 import { MailService } from '../mail/mail.service';
@@ -148,12 +149,8 @@ export class AuthService {
         code: ERROR_CODES.EMAIL_NOT_VERIFIED,
       });
     }
-    if (user.status === 'BLOCKED') {
-      throw new ForbiddenException({
-        message: 'Акаунт заблоковано адміністратором',
-        code: ERROR_CODES.ACCOUNT_BLOCKED,
-      });
-    }
+    // UC-12: чинне блокування — 403 з причиною і строком; прострочене знімається
+    await ensureNotBlocked(this.prisma, user);
 
     // lastActiveAt потрібен рекомендаційній системі (компонент активності R)
     await this.prisma.user.update({ where: { id: user.id }, data: { lastActiveAt: new Date() } });

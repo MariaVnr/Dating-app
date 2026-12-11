@@ -36,11 +36,22 @@ async function catchError(promise: Promise<unknown>): Promise<HttpException> {
 describe('JwtAuthGuard', () => {
   const reflector = { getAllAndOverride: jest.fn() };
   const jwt = { verifyAsync: jest.fn() };
-  const prisma = { user: { findUnique: jest.fn() } };
+  const prisma = {
+    user: { findUnique: jest.fn(), updateMany: jest.fn() },
+    complaint: { count: jest.fn() },
+  };
   let guard: JwtAuthGuard;
 
   const payload: JwtPayload = { sub: 'u1', role: 'USER', ver: 2 };
-  const dbUser = { id: 'u1', role: 'USER', status: 'ACTIVE', tokenVersion: 2 };
+  const dbUser = {
+    id: 'u1',
+    role: 'USER',
+    status: 'ACTIVE',
+    tokenVersion: 2,
+    blockedUntil: null as Date | null,
+    blockReason: null as string | null,
+    blockComment: null as string | null,
+  };
 
   beforeEach(() => {
     jest.resetAllMocks();
@@ -95,14 +106,64 @@ describe('JwtAuthGuard', () => {
     expect(error.getResponse()).toMatchObject({ code: ERROR_CODES.SESSION_EXPIRED });
   });
 
-  it('заблокований користувач: 403 ACCOUNT_BLOCKED', async () => {
+  it('блокування ще діє: 403 ACCOUNT_BLOCKED з причиною, строком і кількістю скарг', async () => {
+    const until = new Date(Date.now() + 24 * 60 * 60 * 1000);
     jwt.verifyAsync.mockResolvedValue(payload);
-    prisma.user.findUnique.mockResolvedValue({ ...dbUser, status: 'BLOCKED' });
+    prisma.user.findUnique.mockResolvedValue({
+      ...dbUser,
+      status: 'BLOCKED',
+      blockedUntil: until,
+      blockReason: 'SPAM',
+      blockComment: 'Реклама',
+    });
+    prisma.complaint.count.mockResolvedValue(4);
 
     const error = await catchError(guard.canActivate(contextWith('Bearer t').context));
 
     expect(error).toBeInstanceOf(ForbiddenException);
-    expect(error.getResponse()).toMatchObject({ code: ERROR_CODES.ACCOUNT_BLOCKED });
+    expect(error.getResponse()).toEqual({
+      message: 'Акаунт заблоковано адміністратором',
+      code: ERROR_CODES.ACCOUNT_BLOCKED,
+      blocked: {
+        reason: 'SPAM',
+        reasonLabel: 'Спам або реклама',
+        comment: 'Реклама',
+        until: until.toISOString(),
+        complaints: 4,
+      },
+    });
+    expect(prisma.user.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('безстрокове блокування: 403, until: null', async () => {
+    jwt.verifyAsync.mockResolvedValue(payload);
+    prisma.user.findUnique.mockResolvedValue({
+      ...dbUser,
+      status: 'BLOCKED',
+      blockReason: 'OTHER',
+    });
+
+    const error = await catchError(guard.canActivate(contextWith('Bearer t').context));
+
+    expect(error.getResponse()).toMatchObject({ blocked: { until: null } });
+  });
+
+  it('строк блокування минув: розблоковує і пропускає', async () => {
+    jwt.verifyAsync.mockResolvedValue(payload);
+    prisma.user.findUnique.mockResolvedValue({
+      ...dbUser,
+      status: 'BLOCKED',
+      blockedUntil: new Date(Date.now() - 1000),
+      blockReason: 'SPAM',
+    });
+    const { context, request } = contextWith('Bearer t');
+
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+    expect(prisma.user.updateMany).toHaveBeenCalledWith({
+      where: { id: 'u1', status: 'BLOCKED', blockedUntil: { lte: expect.any(Date) } },
+      data: expect.objectContaining({ status: 'ACTIVE', blockedUntil: null, blockReason: null }),
+    });
+    expect(request.user).toEqual({ sub: 'u1', role: 'USER', ver: 2 });
   });
 
   it('успіх: кладе в request.user роль з БД, а не з токена', async () => {

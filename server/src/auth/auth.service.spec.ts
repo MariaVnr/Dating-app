@@ -23,7 +23,10 @@ describe('AuthService.login', () => {
   let passwordHash: string;
 
   // Замість справжніх Prisma і JwtService — об'єкти з jest.fn(), поведінку задаємо в кожному тесті
-  const prisma = { user: { findUnique: jest.fn(), update: jest.fn() } };
+  const prisma = {
+    user: { findUnique: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
+    complaint: { count: jest.fn() },
+  };
   const jwt = { signAsync: jest.fn() };
   let service: AuthService;
 
@@ -49,6 +52,9 @@ describe('AuthService.login', () => {
     role: 'USER',
     status,
     tokenVersion: 3,
+    blockedUntil: null as Date | null,
+    blockReason: null as string | null,
+    blockComment: null as string | null,
   });
 
   it('успіх: оновлює lastActiveAt і повертає токен з ver = tokenVersion', async () => {
@@ -99,13 +105,47 @@ describe('AuthService.login', () => {
     expect(jwt.signAsync).not.toHaveBeenCalled();
   });
 
-  it('BLOCKED: 403 ACCOUNT_BLOCKED', async () => {
-    prisma.user.findUnique.mockResolvedValue(user('BLOCKED'));
+  it('BLOCKED, строк ще діє: 403 ACCOUNT_BLOCKED з описом блокування, токена немає', async () => {
+    const until = new Date(Date.now() + 60 * 60 * 1000);
+    prisma.user.findUnique.mockResolvedValue({
+      ...user('BLOCKED'),
+      blockedUntil: until,
+      blockReason: 'OFFENSIVE_MESSAGES',
+    });
+    prisma.complaint.count.mockResolvedValue(2);
 
     const error = await catchError(service.login({ email: 'user@mail.com', password: PASSWORD }));
 
     expect(error).toBeInstanceOf(ForbiddenException);
-    expect(error.getResponse()).toMatchObject({ code: ERROR_CODES.ACCOUNT_BLOCKED });
+    expect(error.getResponse()).toMatchObject({
+      code: ERROR_CODES.ACCOUNT_BLOCKED,
+      blocked: {
+        reason: 'OFFENSIVE_MESSAGES',
+        reasonLabel: 'Образлива поведінка',
+        comment: null,
+        until: until.toISOString(),
+        complaints: 2,
+      },
+    });
     expect(jwt.signAsync).not.toHaveBeenCalled();
+    expect(prisma.user.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('BLOCKED, строк минув: блокування знімається, вхід успішний', async () => {
+    prisma.user.findUnique.mockResolvedValue({
+      ...user('BLOCKED'),
+      blockedUntil: new Date(Date.now() - 1000),
+      blockReason: 'SPAM',
+    });
+
+    expect(await service.login({ email: 'user@mail.com', password: PASSWORD })).toEqual({
+      accessToken: 'signed-token',
+    });
+    expect(prisma.user.updateMany).toHaveBeenCalledWith({
+      where: { id: 'u1', status: 'BLOCKED', blockedUntil: { lte: expect.any(Date) } },
+      data: expect.objectContaining({ status: 'ACTIVE' }),
+    });
+    // ver у токені — той самий tokenVersion: блокування його не змінює
+    expect(jwt.signAsync).toHaveBeenCalledWith({ sub: 'u1', role: 'USER', ver: 3 });
   });
 });

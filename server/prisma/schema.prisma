@@ -57,21 +57,27 @@ enum ComplaintStatus {
 
 /// Обліковий запис. Дані з форми реєстрації (FR-3) зберігаються тут, анкета (FR-24) — у Profile.
 model User {
-  id           String        @id @default(uuid())
-  email        String        @unique
+  id           String           @id @default(uuid())
+  email        String           @unique
   passwordHash String
-  role         Role          @default(USER)
-  status       AccountStatus @default(PENDING)
+  role         Role             @default(USER)
+  status       AccountStatus    @default(PENDING)
   name         String
-  birthDate    DateTime      @db.Date
+  birthDate    DateTime         @db.Date
   gender       Gender
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
   /// Для компонента «активність» R в оцінці сумісності
-  lastActiveAt DateTime      @default(now())
+  lastActiveAt DateTime         @default(now())
   /// Версія токенів (UC-13). Входить у JWT як ver; вихід збільшує її на 1,
   /// і всі раніше видані токени стають недійсними
-  tokenVersion Int           @default(0)
+  tokenVersion Int              @default(0)
+  /// Блокування (UC-12). Діють лише при status = BLOCKED; після розблокування — null.
+  /// blockedUntil = null при BLOCKED — безстрокове блокування
+  blockedUntil DateTime?
+  blockReason  ComplaintReason?
+  blockComment String?
+  blockedAt    DateTime?
 
   profile              Profile?
   otpCodes             OtpCode[]

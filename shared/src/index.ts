@@ -10,4 +10,5 @@ export * from './profile.js';
 export * from './recommendations.js';
 export * from './interactions.js';
 export * from './complaints.js';
+export * from './admin.js';
 export * from './plural.js';

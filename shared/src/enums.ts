@@ -25,3 +25,11 @@ export type Role = (typeof ROLES)[number];
 /** Оцінка анкети (UC-07): лайк або пропуск. */
 export const INTERACTION_TYPES = ['LIKE', 'SKIP'] as const;
 export type InteractionType = (typeof INTERACTION_TYPES)[number];
+
+/** Статус акаунта (enum AccountStatus у schema.prisma). */
+export const ACCOUNT_STATUSES = ['PENDING', 'ACTIVE', 'BLOCKED'] as const;
+export type AccountStatus = (typeof ACCOUNT_STATUSES)[number];
+
+/** Статус скарги (enum ComplaintStatus у schema.prisma). */
+export const COMPLAINT_STATUSES = ['PENDING', 'RESOLVED', 'REJECTED'] as const;
+export type ComplaintStatus = (typeof COMPLAINT_STATUSES)[number];

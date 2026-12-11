@@ -4,7 +4,14 @@
 // Потрібен словник інтересів: спершу npm run db:seed -w server
 import 'dotenv/config';
 import { ConfigService } from '@nestjs/config';
-import { PrismaClient, type DatingGoal, type Gender, type InteractionType } from '@prisma/client';
+import {
+  PrismaClient,
+  type ComplaintReason,
+  type ComplaintStatus,
+  type DatingGoal,
+  type Gender,
+  type InteractionType,
+} from '@prisma/client';
 import * as argon2 from 'argon2';
 import { crc32, deflateSync } from 'node:zlib';
 import { UA_CITIES } from '@dating/shared';
@@ -315,9 +322,79 @@ function mutualMatches(ratings: Rating[]) {
   return [...pairs.values()];
 }
 
+// ---------- Скарги й блокування (для панелі адміністратора) ----------
+
+/** Скарга: хто (номер demo) на кого, причина, статус, коментар, скільки годин тому. */
+type DemoComplaint = [number, number, ComplaintReason, ComplaintStatus, string | null, number];
+
+/**
+ * Фіксований набір без random(): послідовність випадкових чисел для решти даних не змінюється.
+ * demo40 — 3 нові скарги; demo47 — 2 нові і 1 відхилена; demo55 — 1 нова і 1 відхилена;
+ * demo60 і demo66 уже заблоковані — їхні скарги розглянуто (RESOLVED). demo01–demo04 не чіпаємо.
+ */
+const DEMO_COMPLAINTS: DemoComplaint[] = [
+  [5, 40, 'FAKE_PROFILE', 'PENDING', 'Фото взяті з чужого Instagram-акаунту', 3],
+  [9, 40, 'FAKE_PROFILE', 'PENDING', null, 20],
+  [12, 40, 'SPAM', 'PENDING', 'Одразу просить перейти в Telegram', 30],
+  [7, 47, 'OFFENSIVE_MESSAGES', 'PENDING', 'Грубо відповідає після лайку', 6],
+  [15, 47, 'OFFENSIVE_MESSAGES', 'PENDING', null, 50],
+  [11, 47, 'INAPPROPRIATE_CONTENT', 'REJECTED', null, 120],
+  [20, 55, 'OTHER', 'PENDING', 'Вказує неправдивий вік', 12],
+  [23, 55, 'SPAM', 'REJECTED', 'Посилання в описі', 96],
+  [6, 60, 'SPAM', 'RESOLVED', 'Реклама в кожному повідомленні', 48],
+  [8, 66, 'FAKE_PROFILE', 'RESOLVED', 'Шахрайство: просить гроші', 72],
+];
+
+/** Заблоковані: demo60 — на 7 днів, demo66 — безстроково. */
+const DEMO_BLOCKS: [number, ComplaintReason, number | null, string][] = [
+  [60, 'SPAM', 7, 'Масова розсилка реклами'],
+  [66, 'FAKE_PROFILE', null, 'Шахрайство, підтверджене кількома скаргами'],
+];
+
+async function seedComplaints(users: (DemoUser & { id: string })[], now: Date) {
+  const id = (index: number) => users[index - 1].id;
+  const ago = (hours: number) => new Date(now.getTime() - hours * HOUR_MS);
+
+  await prisma.complaint.createMany({
+    data: DEMO_COMPLAINTS.map(([from, to, reason, status, comment, hours]) => ({
+      reporterId: id(from),
+      targetId: id(to),
+      reason,
+      status,
+      comment,
+      createdAt: ago(hours),
+      // Розглянуті — через кілька годин після подання
+      resolvedAt: status === 'PENDING' ? null : ago(hours - 2),
+    })),
+  });
+  // Як у ComplaintsService: автор скарги більше не бачить цю анкету (наявна оцінка лишається)
+  await prisma.interaction.createMany({
+    data: DEMO_COMPLAINTS.map(([from, to]) => ({
+      fromUserId: id(from),
+      toUserId: id(to),
+      type: 'SKIP' as const,
+    })),
+    skipDuplicates: true,
+  });
+
+  for (const [index, reason, days, comment] of DEMO_BLOCKS) {
+    await prisma.user.update({
+      where: { id: id(index) },
+      data: {
+        status: 'BLOCKED',
+        blockedAt: ago(24),
+        blockedUntil: days === null ? null : new Date(ago(24).getTime() + days * DAY_MS),
+        blockReason: reason,
+        blockComment: comment,
+      },
+    });
+  }
+  return DEMO_COMPLAINTS.length;
+}
+
 // ---------- Прибирання ----------
 
-/** Видаляє лише демо-користувачів (каскадом — їхні анкети, фото, оцінки, пари) і файли їхніх фото. */
+/** Видаляє лише демо-користувачів (каскадом — їхні анкети, фото, оцінки, пари, скарги) і файли їхніх фото. */
 async function clean(): Promise<number> {
   const where = { email: { endsWith: DEMO_DOMAIN } };
   const photos = await prisma.photo.findMany({
@@ -392,6 +469,7 @@ async function seed() {
   await prisma.interaction.createMany({ data: ratings });
   const matches = mutualMatches(ratings);
   await prisma.match.createMany({ data: matches });
+  const complaints = await seedComplaints(created, now);
 
   const withCf = new Set(
     created
@@ -403,7 +481,7 @@ async function seed() {
   );
   console.log(
     `Демо-дані готові: користувачів ${created.length}, оцінок ${ratings.length}, пар ${matches.length}, ` +
-      `з колаборативною частиною ${withCf.size}.`,
+      `з колаборативною частиною ${withCf.size}, скарг ${complaints}, заблоковано ${DEMO_BLOCKS.length}.`,
   );
   console.log(
     `Вхід: ${emailFor(1)} / пароль DEMO_PASSWORD (за замовчуванням Demo12345). ` +

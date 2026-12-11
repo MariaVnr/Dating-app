@@ -3,6 +3,16 @@ import { ConfigService } from '@nestjs/config';
 import nodemailer, { Transporter } from 'nodemailer';
 import { Env } from '../config/env';
 
+const KYIV_DATE_TIME = new Intl.DateTimeFormat('uk-UA', {
+  timeZone: 'Europe/Kyiv',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+export const formatKyivDateTime = (date: Date) => KYIV_DATE_TIME.format(date);
+
 /** Надсилання листів через SMTP (локально — Mailpit, листи видно на http://localhost:8025). */
 @Injectable()
 export class MailService {
@@ -33,12 +43,18 @@ export class MailService {
     );
   }
 
-  /** UC-12: повідомлення про блокування профілю. */
-  sendBlocked(to: string, reason: string) {
-    return this.send(
-      to,
-      'Ваш профіль заблоковано',
-      `Профіль заблоковано адміністратором. Причина: ${reason}`,
-    );
+  /**
+   * UC-12: повідомлення про блокування профілю.
+   * until — до коли діє блокування; null — безстроково.
+   */
+  sendBlocked(to: string, block: { reason: string; until: Date | null; comment: string | null }) {
+    const term = block.until ? `до ${formatKyivDateTime(block.until)}` : 'безстроково';
+    const lines = [
+      'Ваш профіль заблоковано адміністратором SparkMatch.',
+      `Причина: ${block.reason}`,
+      `Строк: ${term}`,
+    ];
+    if (block.comment) lines.push(`Коментар модератора: ${block.comment}`);
+    return this.send(to, 'Ваш профіль заблоковано', lines.join('\n'));
   }
 }

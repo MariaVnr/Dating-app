@@ -1,15 +1,10 @@
-import {
-  CanActivate,
-  ExecutionContext,
-  ForbiddenException,
-  Injectable,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
 import { ERROR_CODES } from '@dating/shared';
 import { PrismaService } from '../../prisma/prisma.service';
+import { BLOCK_SELECT, ensureNotBlocked } from '../blocking';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import type { JwtPayload } from '../decorators/current-user.decorator';
 
@@ -47,7 +42,7 @@ export class JwtAuthGuard implements CanActivate {
     // Підпис правильний, але з моменту видачі токена акаунт міг змінитися — перевіряємо в БД
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
-      select: { id: true, role: true, status: true, tokenVersion: true },
+      select: { id: true, role: true, tokenVersion: true, ...BLOCK_SELECT },
     });
     // Акаунт видалено (UC-16)
     if (!user) throw new UnauthorizedException('Користувача не знайдено');
@@ -58,12 +53,8 @@ export class JwtAuthGuard implements CanActivate {
         code: ERROR_CODES.SESSION_EXPIRED,
       });
     }
-    if (user.status === 'BLOCKED') {
-      throw new ForbiddenException({
-        message: 'Акаунт заблоковано адміністратором',
-        code: ERROR_CODES.ACCOUNT_BLOCKED,
-      });
-    }
+    // Заблоковано (UC-12): 403 з описом; строк минув — розблоковуємо і пускаємо
+    await ensureNotBlocked(this.prisma, user);
 
     // Роль беремо з БД, а не з токена: якщо адміністратор змінив роль, це діє одразу
     request.user = { sub: user.id, role: user.role, ver: user.tokenVersion };
