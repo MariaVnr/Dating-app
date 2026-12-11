@@ -45,15 +45,19 @@ export function useCreateProfile() {
 }
 
 export function useUpdateProfile() {
+  const queryClient = useQueryClient();
   const invalidate = useInvalidateProfile();
-  return useMutation({ mutationFn: updateProfile, onSuccess: invalidate });
+  return useMutation({
+    mutationFn: updateProfile,
+    onSuccess: (view) => {
+      queryClient.setQueryData(MY_PROFILE_KEY, view);
+      return invalidate();
+    },
+  });
 }
 
-export function useDeleteProfile() {
-  const queryClient = useQueryClient();
-  // Акаунта більше немає: кеш із його даними не потрібен
-  return useMutation({ mutationFn: deleteProfile, onSuccess: () => queryClient.clear() });
-}
+/** UC-16. Після успіху сторінка робить локальний вихід (useLocalLogout) — кеш чиститься там. */
+export const useDeleteProfile = () => useMutation({ mutationFn: deleteProfile });
 
 export function useUploadPhoto() {
   const invalidate = useInvalidateProfile();

@@ -28,16 +28,26 @@ export function useStartSession() {
   };
 }
 
+/**
+ * Локальний вихід без запиту до сервера: прибрати токен і кеш
+ */
+export function useLocalLogout() {
+  const queryClient = useQueryClient();
+  return () => {
+    useAuthStore.getState().logout();
+    queryClient.clear(); // кеш містить дані цього користувача — очищаємо повністю
+  };
+}
+
 /** UC-13: вихід. Навіть якщо сервер недоступний, локально вихід відбувається завжди. */
 export function useLogout() {
-  const queryClient = useQueryClient();
+  const localLogout = useLocalLogout();
   return async () => {
     try {
       await logoutRequest();
     } catch {
       // Сервер не відповів — токен однаково видаляємо, користувач має вийти
     }
-    useAuthStore.getState().logout();
-    queryClient.clear(); // кеш містить дані цього користувача — очищаємо повністю
+    localLogout();
   };
 }

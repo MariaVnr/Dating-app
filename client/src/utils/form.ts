@@ -29,3 +29,11 @@ function firstOfEach(errors: Record<string, string[] | undefined>): FieldErrors 
   }
   return result;
 }
+
+/**
+ * Текст помилки сервера для показу над кнопками: перша помилка поля
+ * (напр. «Невідомий інтерес») або загальне повідомлення.
+ */
+export function serverErrorText(error: unknown): string {
+  return Object.values(apiFieldErrors(error))[0] ?? errorMessage(error);
+}

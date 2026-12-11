@@ -1,28 +1,12 @@
-import {
-  calculateAge,
-  PARTNER_AGE_MAX,
-  PARTNER_AGE_MIN,
-  type CityName,
-  type DatingGoal,
-  type Gender,
-} from '@dating/shared';
+import { calculateAge, PARTNER_AGE_MAX, PARTNER_AGE_MIN } from '@dating/shared';
 import type { Me } from '../../api/auth';
+import type { ProfileFormValues } from '../../components/profile-form/values';
 
 /**
  * Дані обох частин анкети. Живуть у батьківській сторінці (OnboardingPage),
- * тому перехід «Назад» з частини 2 нічого не втрачає.
- * Порожній рядок у city/goal — «ще не вибрано»: схема такого не пропустить.
+ * тому перехід «Назад» з частини 2 нічого не втрачає. Поля — ті самі, що й у «Мій профіль».
  */
-export interface OnboardingForm {
-  name: string;
-  city: CityName | '';
-  bio: string;
-  interestIds: number[];
-  goal: DatingGoal | '';
-  preferredGender: Gender | null; // null — «Усіх»
-  ageMin: number;
-  ageMax: number;
-}
+export type OnboardingForm = ProfileFormValues;
 
 /** Обмежує число межами [min, max]. */
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));

@@ -10,6 +10,7 @@ import { VerifyPage } from './pages/VerifyPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { OnboardingPage } from './pages/onboarding/OnboardingPage';
+import { ProfilePage } from './pages/profile/ProfilePage';
 
 export function App() {
   return (
@@ -63,7 +64,7 @@ export function App() {
             <Route path="feed" element={<PlaceholderPage title="Рекомендації" uc="UC-05" />} />
             <Route path="likes" element={<PlaceholderPage title="Отримані лайки" uc="UC-14" />} />
             <Route path="chats" element={<PlaceholderPage title="Чати" uc="UC-09" />} />
-            <Route path="profile" element={<PlaceholderPage title="Мій профіль" uc="UC-04" />} />
+            <Route path="profile" element={<ProfilePage />} />
           </Route>
         </Route>
 
