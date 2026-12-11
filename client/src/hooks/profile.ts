@@ -6,6 +6,7 @@ import {
   getInterests,
   getMyPhotos,
   getMyProfile,
+  getMyStats,
   setMainPhoto,
   updateProfile,
   uploadPhoto,
@@ -19,6 +20,8 @@ import { ME_KEY } from './auth';
 export const PROFILE_KEY = ['profile'];
 const MY_PROFILE_KEY = ['profile', 'me'];
 const MY_PHOTOS_KEY = ['profile', 'photos'];
+/** Теж під ['profile']: оновлюється разом з анкетою після збереження й змін у фото. */
+const MY_STATS_KEY = ['profile', 'stats'];
 const INTERESTS_KEY = ['interests'];
 
 /** Після будь-якої зміни анкети чи фото: перечитати анкету, фото і /auth/me (там hasProfile). */
@@ -38,6 +41,8 @@ export const useInterests = () =>
 export const useMyProfile = () => useQuery({ queryKey: MY_PROFILE_KEY, queryFn: getMyProfile });
 
 export const useMyPhotos = () => useQuery({ queryKey: MY_PHOTOS_KEY, queryFn: getMyPhotos });
+
+export const useMyStats = () => useQuery({ queryKey: MY_STATS_KEY, queryFn: getMyStats });
 
 export function useCreateProfile() {
   const invalidate = useInvalidateProfile();

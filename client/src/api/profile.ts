@@ -2,6 +2,7 @@ import type {
   CreateProfileDto,
   InterestView,
   PhotoView,
+  ProfileStats,
   ProfileView,
   UpdateProfileDto,
 } from '@dating/shared';
@@ -12,6 +13,9 @@ export const getInterests = () => api<InterestView[]>('/interests');
 
 /** Своя анкета; 404, якщо її ще не створено. */
 export const getMyProfile = () => api<ProfileView>('/profiles/me');
+
+/** Статистика профілю за тиждень і заповненість анкети (макет 09); 404 — анкети немає. */
+export const getMyStats = () => api<ProfileStats>('/profiles/me/stats');
 
 /** UC-15: створення анкети -> 201 ProfileView. */
 export const createProfile = (dto: CreateProfileDto) => post<ProfileView>('/profiles/me', dto);

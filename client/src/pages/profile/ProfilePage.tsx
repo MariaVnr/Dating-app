@@ -15,6 +15,7 @@ import { useMyProfile, useUpdateProfile } from '../../hooks/profile';
 import { useFormValidation } from '../../hooks/useFormValidation';
 import { errorMessage, serverErrorText } from '../../utils/form';
 import { DeleteProfileDialog } from './DeleteProfileDialog';
+import { ProfileStatsCards } from './ProfileStatsCards';
 
 /** UC-04: «Мій профіль» — перегляд і редагування анкети (макет 09). */
 export function ProfilePage() {
@@ -142,21 +143,24 @@ function ProfileEditor({ profile }: { profile: ProfileView }) {
         </div>
       </form>
 
-      <aside className="profile-card account-card" aria-labelledby="account-title">
-        <h2 id="account-title" className="profile-card-title">
-          Акаунт
-        </h2>
-        <p className="account-email">
-          <span className="field-label">Email</span>
-          <span>{profile.email}</span>
-        </p>
-        <button type="button" className="btn-outline" onClick={handleLogout}>
-          Вийти з акаунту
-        </button>
-        <button type="button" className="link-btn danger" onClick={() => setDeleteOpen(true)}>
-          Видалити профіль
-        </button>
-      </aside>
+      <div className="profile-side">
+        <ProfileStatsCards />
+        <aside className="profile-card account-card" aria-labelledby="account-title">
+          <h2 id="account-title" className="profile-card-title">
+            Акаунт
+          </h2>
+          <p className="account-email">
+            <span className="field-label">Email</span>
+            <span>{profile.email}</span>
+          </p>
+          <button type="button" className="btn-outline" onClick={handleLogout}>
+            Вийти з акаунту
+          </button>
+          <button type="button" className="link-btn danger" onClick={() => setDeleteOpen(true)}>
+            Видалити профіль
+          </button>
+        </aside>
+      </div>
 
       <DeleteProfileDialog open={deleteOpen} onClose={() => setDeleteOpen(false)} />
     </div>

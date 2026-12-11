@@ -1126,7 +1126,7 @@ select.input {
 /* ---- Мій профіль (/profile) ---- */
 .profile-page {
   display: grid;
-  grid-template-columns: 1fr 280px;
+  grid-template-columns: minmax(0, 1fr) 300px;
   align-items: start;
   gap: 24px;
 }
@@ -1173,9 +1173,20 @@ select.input {
   min-width: 140px;
   height: 48px;
 }
-.account-card {
-  position: sticky; /* блок «Акаунт» лишається на місці при прокручуванні форми */
-  top: 24px;
+/* Права колонка: статистика, заповненість і «Акаунт» лишаються на місці при прокручуванні форми */
+.profile-side {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+/* Липка лише тоді, коли вміщується у вікно: інакше низ «Акаунта» ховався б під краєм екрана.
+   760 = висота колонки (~690) + відступ згори + запас */
+@media (min-height: 760px) {
+  .profile-side {
+    position: sticky;
+    top: 24px;
+  }
 }
 .account-email {
   display: flex;
@@ -1246,10 +1257,7 @@ select.input {
 
 @media (max-width: 900px) {
   .profile-page {
-    grid-template-columns: 1fr; /* блок «Акаунт» — під формою */
-  }
-  .account-card {
-    position: static;
+    grid-template-columns: minmax(0, 1fr); /* права колонка — під формою */
   }
   .profile-card {
     padding: 20px 16px;
@@ -3997,4 +4005,111 @@ button:focus-visible {
   .admin-row-btn {
     padding: 0 10px;
   }
+}
+
+/* ---- Статистика профілю і заповненість анкети (макет 09, права колонка) ---- */
+.stats-card,
+.completeness-card {
+  gap: 14px;
+  padding: 24px 22px;
+}
+.stats-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+.stats-title svg {
+  color: var(--primary);
+}
+.stats-subtitle {
+  margin: 4px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.stat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.stat-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.stat-icon {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+.stat-icon.pink {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.stat-icon.violet {
+  background: var(--secondary-soft);
+  color: var(--secondary);
+}
+.stat-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.stat-label {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.stat-value {
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.stat-change {
+  flex-shrink: 0;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.stat-change.up {
+  background: #e3f7ec;
+  color: #1e9e55;
+}
+.stat-change.down {
+  background: #ececf2;
+  color: var(--text-muted);
+}
+.completeness-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+.completeness-bar {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #ececf2;
+}
+.completeness-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--primary), var(--secondary)); /* як у макеті */
+  transition: width 0.3s;
+}
+.completeness-hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
 }
