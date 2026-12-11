@@ -10,7 +10,7 @@ import {
 import { errorMessage } from '../../utils/form';
 import { CriteriaPanel } from './CriteriaPanel';
 import { EmptyFeed } from './EmptyFeed';
-import { MatchDialog, type NewMatch } from './MatchDialog';
+import { commonNames, MatchDialog, type NewMatch } from './MatchDialog';
 import { ProfileCard } from './ProfileCard';
 import { settingsKey } from './settings';
 
@@ -39,7 +39,7 @@ export function FeedPage() {
     ratingRef.current = true;
     rate
       .mutateAsync({ toUserId: card.userId, type })
-      .then((result) => result.matched && setMatch({ result, card }))
+      .then((result) => result.matched && setMatch({ result, commonInterests: commonNames(card) }))
       .catch(() => undefined)
       .finally(() => {
         ratingRef.current = false;

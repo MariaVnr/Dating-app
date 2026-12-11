@@ -1,15 +1,18 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router';
-import { plural, type InteractionResult, type RecommendationCard } from '@dating/shared';
+import type { InteractionResult, RecommendationCard } from '@dating/shared';
 import { HeartIcon, MessageIcon } from '../../components/icons';
 import { useMe } from '../../hooks/auth';
 import { useMyPhotos } from '../../hooks/profile';
 
-/** Пара, що щойно утворилась: відповідь сервера + картка, яку лайкнули (для спільних інтересів). */
 export interface NewMatch {
   result: InteractionResult;
-  card: RecommendationCard;
+  commonInterests: string[];
 }
+
+/** Назви спільних інтересів картки. */
+export const commonNames = (card: RecommendationCard) =>
+  card.interests.filter((i) => i.common).map((i) => i.name);
 
 /** Кружок з фото або першою літерою імені, якщо фото немає. */
 function Avatar({
@@ -46,7 +49,7 @@ export function MatchDialog({ match, onClose }: { match: NewMatch | null; onClos
   const close = () => ref.current?.close(); // далі спрацює onClose
 
   const partner = match?.result.user;
-  const common = match?.card.interests.filter((i) => i.common) ?? [];
+  const common = match?.commonInterests ?? [];
 
   return (
     <dialog
@@ -73,9 +76,7 @@ export function MatchDialog({ match, onClose }: { match: NewMatch | null; onClos
 
           {common.length > 0 && (
             <p className="match-common">
-              {common.length}{' '}
-              {plural(common.length, 'спільний інтерес', 'спільні інтереси', 'спільних інтересів')}:{' '}
-              {common.map((i) => i.name).join(', ')}
+              {common.length === 1 ? 'Спільний інтерес' : 'Спільні інтереси'}: {common.join(', ')}
             </p>
           )}
 

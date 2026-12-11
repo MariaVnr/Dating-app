@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
 import type { DatingGoal, RecommendationCard } from '@dating/shared';
 import { HeartOutlineIcon, MapPinIcon, SparklesIcon } from '../../components/icons';
 
@@ -76,9 +77,20 @@ export function ProfileCard({ card }: { card: RecommendationCard }) {
       </span>
 
       <div className="rec-info">
-        <h2 className="rec-name">
-          {card.name}, {card.age}
-        </h2>
+        <div className="rec-name-row">
+          <h2 className="rec-name">
+            {card.name}, {card.age}
+          </h2>
+          {}
+          <Link
+            to={`/users/${card.userId}`}
+            state={{ from: '/feed' }}
+            className="rec-more"
+            aria-label={`Детальніше про ${card.name}`}
+          >
+            Детальніше
+          </Link>
+        </div>
         <p className="rec-meta">
           <span>
             <MapPinIcon size={18} />

@@ -2,6 +2,7 @@ import type {
   CreateInteractionDto,
   InteractionResult,
   NextRecommendationResponse,
+  ReceivedLikesResponse,
   RecommendationSettings,
 } from '@dating/shared';
 import { api, post } from './http';
@@ -23,3 +24,6 @@ export const updateRecommendationSettings = (dto: RecommendationSettings) =>
 /** UC-07: лайк або пропуск */
 export const rateProfile = (dto: CreateInteractionDto) =>
   post<InteractionResult>('/interactions', dto);
+
+/** UC-14: хто лайкнув мене, а я ще не оцінив(-ла). */
+export const getReceivedLikes = () => api<ReceivedLikesResponse>('/interactions/received');

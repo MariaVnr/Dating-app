@@ -2447,3 +2447,614 @@ button:focus-visible {
     white-space: nowrap;
   }
 }
+
+/* ---- Картка профілю (/users/:userId, макети 07, 07b) ---- */
+.rec-name-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.rec-more {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.rec-more:hover {
+  background: rgba(255, 255, 255, 0.34);
+}
+
+.user-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.user-back {
+  align-self: flex-start;
+  color: var(--primary);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.user-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+}
+
+/* Галерея: велике фото + мініатюри */
+.user-gallery {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.user-photo {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-radius: 24px;
+  background: var(--border);
+}
+.user-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.user-photo-empty {
+  height: 100%;
+}
+.user-counter {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(31, 31, 46, 0.55);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+.user-arrow {
+  position: absolute;
+  top: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-top: -22px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--text);
+  box-shadow: 0 4px 14px rgba(31, 31, 46, 0.15);
+  cursor: pointer;
+}
+.user-arrow.prev {
+  left: 12px;
+}
+.user-arrow.next {
+  right: 12px;
+}
+.user-arrow:disabled {
+  opacity: 0;
+  pointer-events: none;
+}
+.user-thumbs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.user-thumbs button {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid transparent;
+  border-radius: 16px;
+  background: var(--border);
+  cursor: pointer;
+}
+.user-thumbs button.active {
+  border-color: var(--primary);
+}
+.user-thumbs img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Панель з даними */
+.user-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: var(--surface);
+}
+.user-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.user-name {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.user-match {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--secondary-soft);
+  color: var(--secondary);
+  font-size: 13px;
+  font-weight: 700;
+}
+.user-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+  margin: -8px 0 0;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 15px;
+}
+.user-meta span,
+.user-goal,
+.user-liked-me,
+.user-report {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.user-section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.user-label {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.user-goal {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+.user-bio {
+  margin: 0;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.user-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.user-tags li {
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.user-tags li.common {
+  border-color: var(--primary-soft);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.user-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+.user-liked-me {
+  margin: 0;
+  color: var(--primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+.user-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 12px;
+}
+.user-actions .btn {
+  gap: 8px;
+  height: 52px;
+}
+/* Кнопки в сітці мають задану ширину — без цього flex стискає іконку до крапки */
+.user-actions svg,
+.user-status svg {
+  flex-shrink: 0;
+}
+.user-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.user-status p {
+  margin: 0;
+  font-weight: 600;
+}
+.user-status .btn {
+  gap: 8px;
+  height: 48px;
+}
+.user-report {
+  align-self: center;
+  color: var(--danger);
+  font-size: 14px;
+}
+
+/* Модалка скарги (07b) */
+.complaint-dialog {
+  position: fixed;
+  width: min(480px, calc(100vw - 32px));
+}
+.dialog-close {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.complaint-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.complaint-icon.success {
+  background: #e3f7ec;
+  color: #1e9e55;
+}
+.complaint-reasons {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.complaint-reasons legend,
+.complaint-label {
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.complaint-reason {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.complaint-reason input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--danger);
+}
+.complaint-reason:has(input:checked) {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  font-weight: 600;
+}
+.complaint-reason:has(input:focus-visible) {
+  outline: 2px solid var(--secondary);
+  outline-offset: 2px;
+}
+.complaint-comment {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font: inherit;
+  font-size: 14px;
+  resize: vertical;
+}
+.complaint-comment:focus {
+  outline: 2px solid var(--secondary);
+  outline-offset: 1px;
+}
+.complaint-counter {
+  align-self: flex-end;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.complaint-dialog .dialog-actions .btn {
+  height: 44px;
+}
+.complaint-done {
+  align-items: center;
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  .user-layout {
+    grid-template-columns: 1fr; /* фото над даними */
+  }
+  .user-panel {
+    padding: 20px 16px;
+  }
+  .user-name {
+    font-size: 26px;
+  }
+}
+
+/* ---- Лічильник лайків у шапці ---- */
+.nav-likes {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.nav-badge {
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+}
+
+/* ---- Отримані лайки (/likes, макет 08) ---- */
+.likes-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.likes-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.likes-filters button {
+  height: 38px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.likes-filters button[aria-pressed='true'] {
+  border-color: var(--text);
+  background: var(--text);
+  color: #fff;
+}
+.likes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.like-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface);
+}
+.like-photo {
+  position: relative;
+  display: block;
+  aspect-ratio: 6 / 5;
+  overflow: hidden;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #ffb199, #ff0844);
+}
+.like-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.like-match,
+.like-new {
+  position: absolute;
+  top: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.like-match {
+  left: 8px;
+  background: var(--secondary-soft);
+  color: var(--secondary);
+}
+.like-new {
+  right: 8px;
+  background: var(--primary);
+  color: #fff;
+}
+.like-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 8px 4px;
+}
+.like-name {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.like-name a {
+  text-decoration: none;
+}
+.like-name a:hover {
+  color: var(--primary);
+}
+.like-place {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.like-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.like-tags li {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 500;
+}
+.like-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  margin-top: auto; /* кнопка — внизу картки, навіть якщо інтересів немає */
+  padding: 4px 10px;
+  border: none;
+  border-radius: 10px;
+  background: var(--primary);
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.like-back svg {
+  flex-shrink: 0;
+}
+.like-back:hover:not(:disabled) {
+  background: var(--primary-dark);
+}
+.like-back:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.likes-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 48px 24px;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: var(--surface);
+  text-align: center;
+}
+.likes-empty h2 {
+  margin: 0;
+  font-size: 22px;
+}
+.likes-empty p {
+  max-width: 420px;
+  margin: 0;
+}
+.likes-empty-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+@media (max-width: 599px) {
+  .likes-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)); /* 2 картки в ряд (як просили для телефону) */
+    gap: 10px;
+  }
+  .like-card {
+    padding: 6px;
+    border-radius: 16px;
+  }
+  .like-body {
+    padding: 8px 4px 2px;
+  }
+  .like-name {
+    font-size: 16px;
+  }
+  .like-back {
+    gap: 4px;
+    padding: 4px 6px;
+    font-size: 12px;
+    text-align: center; /* на 320 px підпис може перенестись — тоді по центру */
+  }
+}

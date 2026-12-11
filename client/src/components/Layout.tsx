@@ -2,6 +2,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router';
 import { Logo } from './Logo';
 import { useAuthStore } from '../store/auth';
 import { useLogout, useMe } from '../hooks/auth';
+import { useReceivedLikes } from '../hooks/recommendations';
 
 /** Спільна шапка й навігація для всіх сторінок. */
 export function Layout() {
@@ -9,6 +10,9 @@ export function Layout() {
   const me = useMe();
   const logout = useLogout();
   const navigate = useNavigate();
+  // Лічильник лайків — лише користувачу з анкетою (іншим сервер відповість 403)
+  const likes = useReceivedLikes(me.data?.role === 'USER' && me.data.hasProfile);
+  const likesCount = likes.data?.total ?? 0;
 
   const handleLogout = async () => {
     await logout();
@@ -28,7 +32,16 @@ export function Layout() {
               ) : (
                 <>
                   <NavLink to="/feed">Рекомендації</NavLink>
-                  <NavLink to="/likes">Лайки</NavLink>
+                  <NavLink to="/likes" className="nav-likes">
+                    Лайки
+                    {likesCount > 0 && (
+                      <span className="nav-badge">
+                        {}
+                        <span className="visually-hidden">, без відповіді: </span>
+                        {likesCount}
+                      </span>
+                    )}
+                  </NavLink>
                   <NavLink to="/chats">Чати</NavLink>
                   <NavLink to="/profile">Профіль</NavLink>
                 </>

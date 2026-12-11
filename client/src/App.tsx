@@ -15,6 +15,8 @@ import { PublicLayout } from './components/PublicLayout';
 import { OnboardingPage } from './pages/onboarding/OnboardingPage';
 import { ProfilePage } from './pages/profile/ProfilePage';
 import { FeedPage } from './pages/feed/FeedPage';
+import { UserProfilePage } from './pages/user/UserProfilePage';
+import { LikesPage } from './pages/likes/LikesPage';
 
 export function App() {
   return (
@@ -72,7 +74,8 @@ export function App() {
           {/* Без анкети — на /onboarding */}
           <Route element={<RequireProfile />}>
             <Route path="feed" element={<FeedPage />} />
-            <Route path="likes" element={<PlaceholderPage title="Отримані лайки" uc="UC-14" />} />
+            <Route path="users/:userId" element={<UserProfilePage />} />
+            <Route path="likes" element={<LikesPage />} />
             <Route path="chats" element={<PlaceholderPage title="Чати" uc="UC-09" />} />
             <Route path="profile" element={<ProfilePage />} />
           </Route>
