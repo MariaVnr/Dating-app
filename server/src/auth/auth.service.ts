@@ -127,16 +127,14 @@ export class AuthService {
     return { accessToken: await this.signToken(activeUser) };
   }
 
-  /** UC-02, FR-4: вхід за email і паролем → JWT. */
+  /** UC-02, FR-4: вхід за email і паролем -> JWT. */
   async login(dto: LoginDto): Promise<{ accessToken: string }> {
     const user = await this.prisma.user.findUnique({ where: { email: dto.email } });
 
-    // argon2.verify виконуємо завжди, навіть якщо користувача немає: інакше відповідь для
-    // неіснуючого email приходила б помітно швидше і видавала б, які email зареєстровані
+    // argon2.verify виконуємо завжди, навіть якщо користувача немає
     const hash = user?.passwordHash ?? (await this.getDummyHash());
     const passwordOk = await argon2.verify(hash, dto.password);
     if (!user || !passwordOk) {
-      // Одне повідомлення для обох випадків — не підказуємо, що саме хибне
       throw new UnauthorizedException({
         message: 'Невірний email або пароль',
         code: ERROR_CODES.INVALID_CREDENTIALS,
