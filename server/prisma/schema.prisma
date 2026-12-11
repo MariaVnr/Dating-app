@@ -67,13 +67,15 @@ model User {
   profile              Profile?
   otpCodes             OtpCode[]
   photos               Photo[]
-  interactionsSent     Interaction[] @relation("InteractionFrom")
-  interactionsReceived Interaction[] @relation("InteractionTo")
-  matchesAsA           Match[]       @relation("MatchUserA")
-  matchesAsB           Match[]       @relation("MatchUserB")
+  interactionsSent     Interaction[]             @relation("InteractionFrom")
+  interactionsReceived Interaction[]             @relation("InteractionTo")
+  matchesAsA           Match[]                   @relation("MatchUserA")
+  matchesAsB           Match[]                   @relation("MatchUserB")
   messages             Message[]
-  complaintsFiled      Complaint[]   @relation("ComplaintReporter")
-  complaintsReceived   Complaint[]   @relation("ComplaintTarget")
+  complaintsFiled      Complaint[]               @relation("ComplaintReporter")
+  complaintsReceived   Complaint[]               @relation("ComplaintTarget")
+  queue                RecommendationQueueItem[] @relation("QueueOwner")
+  queuedFor            RecommendationQueueItem[] @relation("QueueCandidate")
 }
 
 /// Одноразовий код підтвердження email. Зберігається лише хеш коду.
@@ -93,25 +95,29 @@ model OtpCode {
 
 /// Анкета (UC-15) і параметри рекомендацій (UC-17). Ключ — той самий id, що й у User.
 model Profile {
-  userId          String     @id
-  city            String
-  latitude        Float
-  longitude       Float
-  bio             String     @default("")
-  goal            DatingGoal
+  userId              String     @id
+  city                String
+  latitude            Float
+  longitude           Float
+  bio                 String     @default("")
+  goal                DatingGoal
   /// Кого шукає користувач; null — будь-яку стать
-  preferredGender Gender?
-  ageMin          Int        @default(18)
-  ageMax          Int        @default(99)
-  maxDistanceKm   Int        @default(50)
-  createdAt       DateTime   @default(now())
-  updatedAt       DateTime   @updatedAt
+  preferredGender     Gender?
+  ageMin              Int        @default(18)
+  ageMax              Int        @default(99)
+  maxDistanceKm       Int        @default(50)
+  /// Важливість критеріїв рекомендацій 0–100 
+  importanceInterests Int        @default(70)
+  importanceGoal      Int        @default(60)
+  importanceDistance  Int        @default(40)
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
 
   user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   interests ProfileInterest[]
 }
 
-/// Словник інтересів (заповнюється seed-скриптом).
+/// Словник інтересів
 model Interest {
   id       Int               @id @default(autoincrement())
   name     String            @unique
@@ -155,6 +161,25 @@ model Interaction {
 
   @@unique([fromUserId, toUserId])
   @@index([toUserId, type])
+}
+
+/// Черга рекомендацій користувача: до 20 анкет, віддаються по одній за position.
+/// Формується заново, коли закінчується, після редагування анкети або зміни налаштувань.
+model RecommendationQueueItem {
+  userId      String
+  candidateId String
+  position    Int
+  /// Підсумкова оцінка H (або S, поки колаборативна частина вимкнена)
+  score       Float
+  /// true — анкета з випадкової частки 20 %, а не з верху відсортованого списку
+  explore     Boolean
+  createdAt   DateTime @default(now())
+
+  user      User @relation("QueueOwner", fields: [userId], references: [id], onDelete: Cascade)
+  candidate User @relation("QueueCandidate", fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@id([userId, candidateId])
+  @@index([userId, position])
 }
 
 /// Взаємний лайк. userAId < userBId (за рядком), щоб пара зберігалась один раз.

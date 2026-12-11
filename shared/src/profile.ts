@@ -16,7 +16,8 @@ export const PHOTOS_MAX = 6;
 export const PHOTO_MIME_TYPES = ['image/jpeg', 'image/png'];
 export const PHOTO_MAX_MB = 5;
 
-const partnerAge = z
+/** Вік партнера 18–99 — спільне правило для анкети і налаштувань рекомендацій. */
+export const partnerAgeField = z
   .number('Вкажіть вік числом')
   .int('Вік має бути цілим числом')
   .min(PARTNER_AGE_MIN, `Вік не може бути меншим за ${PARTNER_AGE_MIN}`)
@@ -39,8 +40,8 @@ const profileFields = z.object({
     // Set прибирає повтори: якщо розмір зменшився — у масиві були однакові id
     .refine((ids) => new Set(ids).size === ids.length, 'Інтереси не повинні повторюватись'),
   preferredGender: z.enum(GENDERS, 'Оберіть стать партнера').nullable(), // null — «усі»
-  ageMin: partnerAge,
-  ageMax: partnerAge,
+  ageMin: partnerAgeField,
+  ageMax: partnerAgeField,
 });
 
 /** Текст експортуємо: сервер повторює цю перевірку, коли в PATCH прийшла лише одна межа. */
