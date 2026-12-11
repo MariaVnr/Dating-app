@@ -1,22 +1,24 @@
-import { Link, NavLink, Outlet, useNavigate } from 'react-router';
+import { NavLink, Outlet, useNavigate } from 'react-router';
+import { Logo } from './Logo';
 import { useAuthStore } from '../store/auth';
+import { useLogout, useMe } from '../hooks/auth';
 
 /** Спільна шапка й навігація для всіх сторінок. */
 export function Layout() {
-  const { token, role, logout } = useAuthStore();
+  const token = useAuthStore((s) => s.token);
+  const me = useMe();
+  const logout = useLogout();
   const navigate = useNavigate();
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     navigate('/'); // UC-13: після виходу — головна сторінка
   };
 
   return (
     <>
       <header className="header">
-        <Link to="/" className="logo">
-          Знайомства
-        </Link>
+        <Logo />
         <nav>
           {token ? (
             <>
@@ -24,8 +26,10 @@ export function Layout() {
               <NavLink to="/likes">Лайки</NavLink>
               <NavLink to="/chats">Чати</NavLink>
               <NavLink to="/profile">Профіль</NavLink>
-              {role === 'ADMIN' && <NavLink to="/admin">Адміністрування</NavLink>}
-              <button onClick={handleLogout}>Вийти</button>
+              {me.data?.role === 'ADMIN' && <NavLink to="/admin">Адміністрування</NavLink>}
+              <button className="btn-outline" onClick={handleLogout}>
+                Вийти
+              </button>
             </>
           ) : (
             <>

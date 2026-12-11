@@ -1,19 +1,54 @@
 import { Route, Routes } from 'react-router';
+import { AuthLayout } from './components/AuthLayout';
 import { Layout } from './components/Layout';
 import { RequireAuth } from './components/RequireAuth';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
+import { VerifyPage } from './pages/VerifyPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 
 export function App() {
   return (
     <Routes>
+      {/* Сторінки входу й реєстрації — без шапки, у двоколонковому каркасі */}
+      <Route
+        path="register"
+        element={
+          <AuthLayout
+            title="Знайомства на основі спільних інтересів"
+            text="Рекомендаційна система підбирає людей за інтересами, локацією та цілями знайомства."
+          >
+            <RegisterPage />
+          </AuthLayout>
+        }
+      />
+      <Route
+        path="verify"
+        element={
+          <AuthLayout
+            title="Безпека — наш пріоритет"
+            text="Одноразовий код підтверджує, що email належить саме вам."
+          >
+            <VerifyPage />
+          </AuthLayout>
+        }
+      />
+      <Route
+        path="login"
+        element={
+          <AuthLayout
+            title="Вас уже чекають нові метчі"
+            text="Поки вас не було, система підібрала нові профілі за вашими інтересами."
+          >
+            <LoginPage />
+          </AuthLayout>
+        }
+      />
+
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />
-        <Route path="login" element={<LoginPage />} />
-        <Route path="register" element={<RegisterPage />} />
 
         <Route element={<RequireAuth />}>
           <Route path="feed" element={<PlaceholderPage title="Рекомендації" uc="UC-05" />} />

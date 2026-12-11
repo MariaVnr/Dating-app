@@ -1,11 +1,25 @@
+/* ---- Кольори й шрифт з макета (Penpot «Сайт знайомств») ---- */
 :root {
-  --accent: #e0436b;
-  --text: #1f2330;
-  --muted: #6b7080;
-  --border: #e4e6eb;
-  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --primary: #ff4f6d;
+  --primary-dark: #e23a58;
+  --primary-soft: #ffe8ec;
+  --secondary: #6c5ce7;
+  --secondary-soft: #eeebfd;
+  --text: #1f1f2e;
+  --text-muted: #6b6b80;
+  --border: #e4e4ec;
+  --bg: #f7f7fa;
+  --surface: #ffffff;
+  --success: #2ecc71;
+  --warning: #f5a623;
+  --danger: #e74c3c;
+  --danger-soft: #fde9e7;
+
+  font-family: 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
   color: var(--text);
-  background: #fafafb;
+  background: var(--bg);
 }
 * {
   box-sizing: border-box;
@@ -17,6 +31,216 @@ a {
   color: inherit;
 }
 
+h1 {
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+h2 {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+h3 {
+  font-size: 20px;
+  font-weight: 600;
+}
+.small {
+  font-size: 14px;
+}
+.caption {
+  font-size: 12px;
+  font-weight: 500;
+}
+.muted,
+.status {
+  color: var(--text-muted);
+}
+
+/* ---- Кнопки ---- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 20px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.btn.primary {
+  height: 52px;
+  border: none;
+  background: var(--primary);
+  color: #fff;
+  font-size: 16px;
+  transition: background 0.15s;
+}
+.btn.primary:hover:not(:disabled) {
+  background: var(--primary-dark);
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.btn.block {
+  width: 100%;
+}
+
+/* Кнопка, що виглядає як посилання  */
+.link-btn {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--primary);
+  text-decoration: none;
+  cursor: pointer;
+}
+.link-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ---- Форми ---- */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px; /* відстань між полями */
+  width: 100%;
+}
+.form p {
+  margin: 0;
+}
+.form a {
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px; /* від підпису до поля */
+  margin: 0;
+  padding: 0;
+  border: none; /* fieldset за замовчуванням має рамку */
+  min-width: 0;
+}
+.field-label,
+.field legend {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+  padding: 0;
+}
+.field legend {
+  margin-bottom: 8px; /* legend не підкоряється gap, тому відступ окремо */
+}
+
+/* Обгортка поля: іконка ліворуч, кнопка-око праворуч */
+.input-wrap {
+  position: relative;
+  display: block;
+}
+.input-icon {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  color: var(--text-muted);
+  pointer-events: none; /* клік по іконці потрапляє в поле */
+}
+.input {
+  width: 100%;
+  height: 48px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  outline: none;
+}
+.input-icon + .input {
+  padding-left: 44px;
+}
+.input.has-action {
+  padding-right: 48px;
+}
+/* Рамка 2px малюється тінню всередині: так текст не «стрибає» при фокусі */
+.input:focus {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+.field.has-error .input {
+  border-color: var(--danger);
+  box-shadow: inset 0 0 0 1px var(--danger);
+}
+.input-action {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  padding: 6px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.input-action:hover {
+  color: var(--text);
+}
+
+.field-hint,
+.field-error {
+  font-size: 12px;
+}
+.field-hint {
+  color: var(--text-muted);
+}
+.field-error {
+  color: var(--danger);
+}
+
+/* Загальна помилка форми (неправильний пароль, email зайнятий тощо) */
+.alert-error {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 14px;
+  font-weight: 500;
+}
+.alert-error svg {
+  flex-shrink: 0;
+}
+
+/* Приховано візуально, але доступно екранному диктору й клавіатурі */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---- Шапка й сторінки з Layout ---- */
 .header {
   display: flex;
   align-items: center;
@@ -24,14 +248,8 @@ a {
   flex-wrap: wrap;
   gap: 12px;
   padding: 12px 24px;
-  background: #fff;
+  background: var(--surface);
   border-bottom: 1px solid var(--border);
-}
-.logo {
-  font-weight: 700;
-  font-size: 20px;
-  color: var(--accent);
-  text-decoration: none;
 }
 .header nav {
   display: flex;
@@ -40,19 +258,29 @@ a {
   flex-wrap: wrap;
 }
 .header nav a {
+  font-size: 15px;
+  font-weight: 500;
   text-decoration: none;
-  color: var(--muted);
+  color: var(--text-muted);
 }
+.header nav a:hover,
 .header nav a.active {
-  color: var(--text);
-  font-weight: 600;
+  color: var(--primary); /* NavLink сам додає клас active на поточній сторінці */
 }
-.header button {
+/* Кнопка з рамкою («Вийти») */
+.btn-outline {
+  padding: 8px 16px;
   border: 1px solid var(--border);
-  background: #fff;
-  border-radius: 6px;
-  padding: 6px 12px;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
   cursor: pointer;
+}
+.btn-outline:hover {
+  border-color: var(--text-muted);
 }
 
 .main {
@@ -60,17 +288,12 @@ a {
   margin: 0 auto;
   padding: 32px 24px;
 }
-.muted,
-.status {
-  color: var(--muted);
-}
 
 .hero {
   text-align: center;
   padding: 48px 0;
 }
 .hero h1 {
-  font-size: 40px;
   margin-bottom: 8px;
 }
 .hero p {
@@ -83,16 +306,373 @@ a {
   justify-content: center;
   margin-bottom: 32px;
 }
-.btn {
-  display: inline-block;
-  padding: 10px 20px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
+
+@media (max-width: 480px) {
+  .main {
+    padding: 16px 12px;
+  }
+}
+
+/* ---- Логотип SparkMatch ---- */
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   text-decoration: none;
+}
+.logo-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--primary), var(--secondary));
+  color: #fff;
+}
+.logo-text {
+  font-size: 22px;
+  font-weight: 800;
+}
+.logo-match {
+  opacity: 0.85;
+}
+.logo-light .logo-text {
+  color: #fff;
+}
+.logo-dark .logo-text {
+  color: var(--text);
+}
+
+/* ---- Каркас сторінок входу/реєстрації (AuthLayout) ---- */
+.auth {
+  display: grid;
+  grid-template-columns: 600px 1fr;
+  min-height: 100vh;
+  background: var(--surface);
+}
+.auth-aside {
+  position: sticky; /* панель лишається на місці, коли довга форма прокручується */
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: 48px 64px;
+  background: linear-gradient(to bottom, var(--primary), var(--secondary));
+  color: #fff;
+  overflow: hidden;
+}
+.auth-aside-text h2 {
+  margin: 0 0 12px;
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.auth-aside-text p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.5;
+  opacity: 0.9;
+}
+.auth-main {
+  display: flex;
+  align-items: center; /* форма по центру по вертикалі */
+  justify-content: center;
+  padding: 48px 32px;
+}
+.auth-content {
+  width: 100%;
+  max-width: 480px;
+}
+.auth-mobile-logo {
+  display: none;
+  margin-bottom: 24px;
+}
+
+/* Ілюстрація: дві повернуті картки і плашка під ними */
+.match-art {
+  position: relative;
+  flex: 1; /* займає місце між логотипом і текстом */
+  width: 340px;
+  max-height: 380px;
+  min-height: 340px;
+  margin: 32px auto;
+}
+.match-card {
+  position: absolute;
+  overflow: hidden;
+  border-radius: 20px;
+  box-shadow: 0 16px 40px rgba(31, 31, 46, 0.2);
+}
+.match-card-1 {
+  left: 10px;
+  top: 50px;
+  width: 200px;
+  height: 260px;
+  background: linear-gradient(to bottom, #f6d365, #fda085);
+  transform: rotate(-10deg);
+}
+.match-card-2 {
+  left: 110px;
+  top: 10px; /* правіше й вище за першу */
+  width: 220px;
+  height: 290px;
+  background: linear-gradient(to bottom, #89f7fe, #66a6ff);
+  transform: rotate(6deg); /* іде в розмітці пізніше, тому перекриває першу */
+}
+.silhouette-head,
+.silhouette-body {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
   background: #fff;
 }
-.btn.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
+.silhouette-head {
+  top: 28%;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+}
+.silhouette-body {
+  bottom: -30px;
+  width: 140px;
+  height: 110px;
+  border-radius: 999px;
+  opacity: 0.5;
+}
+.match-pill {
+  position: absolute;
+  left: 60px;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 220px;
+  height: 56px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 10px 30px rgba(31, 31, 46, 0.2);
+}
+.match-pill-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.match-pill b,
+.match-pill small {
+  display: block;
+  line-height: 1.3;
+}
+.match-pill b {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+}
+.match-pill small {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* Нижче 900px: панель ховаємо, форма на всю ширину, логотип над формою */
+@media (max-width: 900px) {
+  .auth {
+    grid-template-columns: 1fr;
+  }
+  .auth-aside {
+    display: none;
+  }
+  .auth-main {
+    align-items: flex-start;
+    padding: 24px 16px;
+  }
+  .auth-mobile-logo {
+    display: block;
+  }
+}
+
+/* ---- Степер: три смужки з підписами ---- */
+.stepper {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 32px; /* відступ до заголовка */
+  padding: 0;
+  list-style: none;
+}
+.stepper-step {
+  flex: 1;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+/* Смужка — псевдоелемент над підписом */
+.stepper-step::before {
+  content: '';
+  display: block;
+  height: 6px;
+  margin-bottom: 8px;
+  border-radius: 3px;
+  background: var(--border);
+}
+.stepper-step.done {
+  color: #1e9e55;
+}
+.stepper-step.done::before {
+  background: var(--success);
+}
+.stepper-step.current {
+  color: var(--primary);
+  font-weight: 700;
+}
+.stepper-step.current::before {
+  background: var(--primary);
+}
+
+/* ---- Заголовок і низ форм входу/реєстрації ---- */
+.auth-title {
+  margin: 0 0 8px;
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.auth-subtitle {
+  margin: 0;
+  font-size: 16px;
+  color: var(--text-muted);
+}
+.auth-head {
+  margin-bottom: 8px; /* разом з gap форми — 28px до першого поля */
+}
+.form-footer {
+  text-align: center;
+  font-size: 15px;
+  color: var(--text-muted);
+}
+
+/* Перемикач статі: radio-input схований, вигляд кнопки має label */
+.segmented {
+  display: flex;
+  gap: 12px;
+}
+.segmented label {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.segmented input {
+  position: absolute;
+  opacity: 0; /* не видно, але фокус і стрілки клавіатури працюють */
+  pointer-events: none;
+}
+/* :has — «label, у якому вибраний input» */
+.segmented label:has(input:checked) {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 600;
+}
+.segmented label:has(input:focus-visible) {
+  outline: 2px solid var(--secondary);
+  outline-offset: 2px;
+}
+.field.has-error .segmented label {
+  border-color: var(--danger);
+}
+
+/* ---- Сторінка коду (/verify) ---- */
+.back-link {
+  align-self: flex-start;
+  font-size: 15px;
+}
+
+/* Шість клітинок; прозорий input лежить поверх них */
+.otp {
+  position: relative;
+  display: flex;
+  gap: 12px;
+}
+.otp-cell {
+  position: relative;
+  flex: 1;
+  max-width: 70px;
+  aspect-ratio: 70 / 76; /* на телефоні клітинки зменшуються пропорційно */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  font-size: 30px;
+  font-weight: 700;
+  color: var(--text);
+}
+.otp-cell.filled {
+  border-color: #c9c9d6;
+}
+.field.has-error .otp-cell {
+  border-color: var(--danger);
+}
+/* Поточна клітинка підсвічується, лише коли поле у фокусі (:focus-within) */
+.otp:focus-within .otp-cell.current {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+/* Блимаюча каретка 2×28 */
+.otp:focus-within .otp-cell.current::after {
+  content: '';
+  width: 2px;
+  height: 28px;
+  background: var(--primary);
+  animation: caret-blink 1s steps(1) infinite;
+}
+@keyframes caret-blink {
+  50% {
+    opacity: 0;
+  }
+}
+.otp-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0; /* невидимий, але отримує фокус, кліки, вставку */
+  font-size: 16px; /* менше 16px — iOS збільшує сторінку при фокусі */
+  cursor: text;
+}
+
+.resend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+.resend b {
+  color: var(--text);
+  font-weight: 700;
+}
+.resend .link-btn {
+  font-size: 14px;
+}
+.resend-ok {
+  text-align: center;
+  font-size: 14px;
+  color: var(--success);
 }
