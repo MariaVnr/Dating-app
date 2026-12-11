@@ -60,6 +60,9 @@ model User {
   updatedAt    DateTime      @updatedAt
   /// Для компонента «активність» R в оцінці сумісності
   lastActiveAt DateTime      @default(now())
+  /// Версія токенів (UC-13). Входить у JWT як ver; вихід збільшує її на 1,
+  /// і всі раніше видані токени стають недійсними
+  tokenVersion Int           @default(0)
 
   profile              Profile?
   otpCodes             OtpCode[]

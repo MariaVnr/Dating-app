@@ -3,3 +3,4 @@
 import './zod-config.js'; // має бути першим: налаштовує мову повідомлень Zod
 export * from './enums.js';
 export * from './auth.js';
+export * from './errors.js';

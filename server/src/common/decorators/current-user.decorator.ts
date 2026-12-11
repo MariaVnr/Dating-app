@@ -5,6 +5,7 @@ import type { Role } from '@prisma/client';
 export interface JwtPayload {
   sub: string; // id користувача
   role: Role;
+  ver: number; // tokenVersion на момент видачі; guard порівнює з БД (вихід — UC-13)
 }
 
 /** Використання в контролері: handler(@CurrentUser() user: JwtPayload) */
