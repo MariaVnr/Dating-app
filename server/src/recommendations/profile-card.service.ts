@@ -58,6 +58,10 @@ export interface ScoredProfile {
   createdAt: Date;
 }
 
+export function utcDay(date: Date): Date {
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+}
+
 /** Картка і час останньої активності (потрібен картці профілю для «нещодавно онлайн»). */
 export interface BuiltCard {
   card: RecommendationCard;
@@ -206,6 +210,13 @@ export class ProfileCardService {
     return { card, lastActiveAt: candidate.lastActiveAt };
   }
 
+  async recordView(viewerId: string, targetId: string): Promise<void> {
+    await this.prisma.profileView.createMany({
+      data: [{ viewerId, targetId, day: utcDay(new Date()) }],
+      skipDuplicates: true,
+    });
+  }
+
   /** UC-06: картка профілю іншого користувача з відомостями про наші оцінки й пару. */
   async details(viewerId: string, targetId: string): Promise<ProfileDetails> {
     if (viewerId === targetId) throw new BadRequestException(OWN_PROFILE);
@@ -213,6 +224,7 @@ export class ProfileCardService {
     const viewer = await this.viewer(viewerId);
     const built = await this.card(viewer, targetId);
     if (!built) throw new NotFoundException(PROFILE_NOT_FOUND);
+    await this.recordView(viewerId, targetId);
 
     // Пара зберігається один раз: менший id — userA
     const [userAId, userBId] = viewerId < targetId ? [viewerId, targetId] : [targetId, viewerId];

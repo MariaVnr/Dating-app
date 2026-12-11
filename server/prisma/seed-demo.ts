@@ -17,6 +17,7 @@ import { crc32, deflateSync } from 'node:zlib';
 import { UA_CITIES } from '@dating/shared';
 import { validateEnv, type Env } from '../src/config/env';
 import { FileStorageService } from '../src/files/file-storage.service';
+import { utcDay } from '../src/recommendations/profile-card.service';
 
 const DEMO_DOMAIN = '@sparkmatch.test';
 const USERS_COUNT = 80;
@@ -307,19 +308,73 @@ function makeRatings(users: (DemoUser & { id: string })[]): Rating[] {
   return [...ratings.values()];
 }
 
-/** Пари для всіх взаємних лайків — як їх створив би InteractionsService (userA — менший id). */
-function mutualMatches(ratings: Rating[]) {
-  const likes = new Set(
-    ratings.filter((r) => r.type === 'LIKE').map((r) => `${r.fromUserId}>${r.toUserId}`),
+type DatedRating = Rating & { createdAt: Date };
+
+const between = (from: number, to: number) => new Date(from + random() * Math.max(0, to - from));
+
+function dateRatings(
+  ratings: Rating[],
+  users: (DemoUser & { id: string })[],
+  now: Date,
+): DatedRating[] {
+  const byId = new Map(users.map((u) => [u.id, u]));
+  const twoWeeksAgo = now.getTime() - 14 * DAY_MS;
+  return ratings.map((r) => {
+    const from = byId.get(r.fromUserId)!;
+    const to = byId.get(r.toUserId)!;
+    const earliest = Math.max(twoWeeksAgo, from.createdAt.getTime(), to.createdAt.getTime());
+    const latest = Math.min(now.getTime(), from.lastActiveAt.getTime());
+    return { ...r, createdAt: between(earliest, latest) };
+  });
+}
+
+function mutualMatches(ratings: DatedRating[]) {
+  const likes = new Map(
+    ratings.filter((r) => r.type === 'LIKE').map((r) => [`${r.fromUserId}>${r.toUserId}`, r]),
   );
-  const pairs = new Map<string, { userAId: string; userBId: string }>();
-  for (const key of likes) {
-    const [from, to] = key.split('>');
-    if (!likes.has(`${to}>${from}`)) continue;
-    const [userAId, userBId] = from < to ? [from, to] : [to, from];
-    pairs.set(`${userAId}>${userBId}`, { userAId, userBId });
+  const pairs = new Map<string, { userAId: string; userBId: string; createdAt: Date }>();
+  for (const like of likes.values()) {
+    const back = likes.get(`${like.toUserId}>${like.fromUserId}`);
+    if (!back) continue;
+    const [userAId, userBId] =
+      like.fromUserId < like.toUserId
+        ? [like.fromUserId, like.toUserId]
+        : [like.toUserId, like.fromUserId];
+    const createdAt = like.createdAt > back.createdAt ? like.createdAt : back.createdAt;
+    pairs.set(`${userAId}>${userBId}`, { userAId, userBId, createdAt });
   }
   return [...pairs.values()];
+}
+
+// ---------- Перегляди анкет (статистика профілю) ----------
+
+/**
+ * Кожна оцінка — це й перегляд у день оцінки; плюс кожному користувачу 5-15 випадкових
+ * переглядів від інших за 14 діб (не раніше реєстрації обох). Повтори тієї ж пари за ту саму
+ * добу прибирає skipDuplicates, як і в ProfileCardService.recordView.
+ */
+function makeViews(ratings: DatedRating[], users: (DemoUser & { id: string })[], now: Date) {
+  const views = ratings.map((r) => ({
+    viewerId: r.fromUserId,
+    targetId: r.toUserId,
+    day: utcDay(r.createdAt),
+    createdAt: r.createdAt,
+  }));
+  const twoWeeksAgo = now.getTime() - 14 * DAY_MS;
+  for (const target of users) {
+    const others = users.filter((u) => u.id !== target.id);
+    for (let i = randInt(5, 15); i > 0; i--) {
+      const viewer = pick(others);
+      const earliest = Math.max(
+        twoWeeksAgo,
+        target.createdAt.getTime(),
+        viewer.createdAt.getTime(),
+      );
+      const at = between(earliest, now.getTime());
+      views.push({ viewerId: viewer.id, targetId: target.id, day: utcDay(at), createdAt: at });
+    }
+  }
+  return views;
 }
 
 // ---------- Скарги й блокування (для панелі адміністратора) ----------
@@ -369,10 +424,11 @@ async function seedComplaints(users: (DemoUser & { id: string })[], now: Date) {
   });
   // Як у ComplaintsService: автор скарги більше не бачить цю анкету (наявна оцінка лишається)
   await prisma.interaction.createMany({
-    data: DEMO_COMPLAINTS.map(([from, to]) => ({
+    data: DEMO_COMPLAINTS.map(([from, to, , , , hours]) => ({
       fromUserId: id(from),
       toUserId: id(to),
       type: 'SKIP' as const,
+      createdAt: ago(hours), // оцінка — в момент скарги, а не «зараз»
     })),
     skipDuplicates: true,
   });
@@ -465,10 +521,14 @@ async function seed() {
     created.push({ ...u, id });
   }
 
-  const ratings = makeRatings(created);
+  const ratings = dateRatings(makeRatings(created), created, now);
   await prisma.interaction.createMany({ data: ratings });
   const matches = mutualMatches(ratings);
   await prisma.match.createMany({ data: matches });
+  const { count: views } = await prisma.profileView.createMany({
+    data: makeViews(ratings, created, now),
+    skipDuplicates: true,
+  });
   const complaints = await seedComplaints(created, now);
 
   const withCf = new Set(
@@ -481,7 +541,8 @@ async function seed() {
   );
   console.log(
     `Демо-дані готові: користувачів ${created.length}, оцінок ${ratings.length}, пар ${matches.length}, ` +
-      `з колаборативною частиною ${withCf.size}, скарг ${complaints}, заблоковано ${DEMO_BLOCKS.length}.`,
+      `з колаборативною частиною ${withCf.size}, переглядів ${views}, скарг ${complaints}, ` +
+      `заблоковано ${DEMO_BLOCKS.length}.`,
   );
   console.log(
     `Вхід: ${emailFor(1)} / пароль DEMO_PASSWORD (за замовчуванням Demo12345). ` +

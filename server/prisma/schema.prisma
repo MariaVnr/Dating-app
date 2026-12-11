@@ -91,6 +91,8 @@ model User {
   complaintsReceived   Complaint[]               @relation("ComplaintTarget")
   queue                RecommendationQueueItem[] @relation("QueueOwner")
   queuedFor            RecommendationQueueItem[] @relation("QueueCandidate")
+  profileViewsMade     ProfileView[]             @relation("ProfileViewsMade")
+  profileViewsReceived ProfileView[]             @relation("ProfileViewsReceived")
 }
 
 /// Одноразовий код підтвердження email. Зберігається лише хеш коду.
@@ -243,4 +245,20 @@ model Complaint {
   target   User @relation("ComplaintTarget", fields: [targetId], references: [id], onDelete: Cascade)
 
   @@index([status, createdAt])
+}
+
+/// Перегляд анкети (статистика профілю): хто чию картку побачив — у стрічці
+/// або на сторінці профілю. Один запис на пару людей за добу (доба за UTC), тож повторні
+/// покази того ж дня не накручують лічильник.
+model ProfileView {
+  viewerId  String
+  targetId  String
+  day       DateTime @db.Date
+  createdAt DateTime @default(now())
+
+  viewer User @relation("ProfileViewsMade", fields: [viewerId], references: [id], onDelete: Cascade)
+  target User @relation("ProfileViewsReceived", fields: [targetId], references: [id], onDelete: Cascade)
+
+  @@id([viewerId, targetId, day])
+  @@index([targetId, day])
 }

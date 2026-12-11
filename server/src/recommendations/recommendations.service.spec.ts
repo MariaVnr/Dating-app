@@ -17,6 +17,7 @@ const prisma = {
     deleteMany: jest.fn(),
     createMany: jest.fn(),
   },
+  profileView: { createMany: jest.fn() },
   $transaction: jest.fn(),
   $queryRaw: jest.fn(), // lockUser
 };
@@ -246,6 +247,12 @@ describe('RecommendationsService.next', () => {
       where: { userId: 'u1', candidateId: 'gone' },
     });
     expect(card?.userId).toBe('c1');
+    // перегляд записано лише для показаної картки, не для зниклого кандидата
+    expect(prisma.profileView.createMany).toHaveBeenCalledTimes(1);
+    expect(prisma.profileView.createMany).toHaveBeenCalledWith({
+      data: [{ viewerId: 'u1', targetId: 'c1', day: expect.any(Date) }],
+      skipDuplicates: true,
+    });
   });
 
   it('черга порожня і кандидатів немає — будує один раз і повертає card: null', async () => {
@@ -254,6 +261,7 @@ describe('RecommendationsService.next', () => {
 
     expect(await service.next('u1')).toEqual({ card: null, remaining: 0 });
     expect(candidates.findCandidates).toHaveBeenCalledTimes(2);
+    expect(prisma.profileView.createMany).not.toHaveBeenCalled(); // нічого не показано
   });
 });
 

@@ -6,6 +6,7 @@ import { RecommendationsModule } from '../recommendations/recommendations.module
 import { InterestsController } from './interests.controller';
 import { ProfilesController } from './profiles.controller';
 import { ProfilesService } from './profiles.service';
+import { ProfileStatsService } from './profile-stats.service';
 
 @Module({
   imports: [
@@ -21,7 +22,7 @@ import { ProfilesService } from './profiles.service';
     }),
   ],
   controllers: [ProfilesController, InterestsController],
-  providers: [ProfilesService],
+  providers: [ProfilesService, ProfileStatsService],
   exports: [ProfilesService],
 })
 export class ProfilesModule {}

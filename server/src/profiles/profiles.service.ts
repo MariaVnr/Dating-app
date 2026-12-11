@@ -21,6 +21,9 @@ import { lockUser } from '../common/lock-user';
 import { FileStorageService, type UploadedImage } from '../files/file-storage.service';
 import { PrismaService } from '../prisma/prisma.service';
 
+/** Текст 404, коли своєї анкети ще немає: GET /profiles/me, /me/stats, PATCH /me. */
+export const PROFILE_NOT_CREATED = 'Анкету ще не створено';
+
 /** Назва міста і його координати для Profile. Назву вже перевірила схема (z.enum), тому місто є в списку. */
 function cityCoordinates(name: CityName) {
   const city = UA_CITIES.find((c) => c.name === name)!;
@@ -123,7 +126,7 @@ export class ProfilesService {
           interests: { select: { interestId: true } },
         },
       });
-      if (!profile) throw new NotFoundException('Анкету ще не створено');
+      if (!profile) throw new NotFoundException(PROFILE_NOT_CREATED);
 
       // Стара черга рахувалась за старими даними — після такої зміни її будуємо заново
       if (affectsRecommendations(profile, dto)) {
@@ -188,7 +191,7 @@ export class ProfilesService {
         },
       },
     });
-    if (!user?.profile) throw new NotFoundException('Анкету ще не створено');
+    if (!user?.profile) throw new NotFoundException(PROFILE_NOT_CREATED);
     const { profile } = user;
 
     return {

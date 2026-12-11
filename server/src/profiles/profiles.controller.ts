@@ -25,6 +25,7 @@ import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import type { UploadedImage } from '../files/file-storage.service';
 import { ProfileCardService } from '../recommendations/profile-card.service';
 import { PHOTO_FIELD, PhotoUploadErrorsInterceptor } from './photo-upload-errors.interceptor';
+import { ProfileStatsService } from './profile-stats.service';
 import { ProfilesService } from './profiles.service';
 
 /** Текст 403, коли адміністратор намагається створити анкету або завантажити фото. */
@@ -38,6 +39,7 @@ export class ProfilesController {
   constructor(
     private readonly profilesService: ProfilesService,
     private readonly profileCards: ProfileCardService,
+    private readonly profileStats: ProfileStatsService,
   ) {}
 
   /** UC-15: POST /api/profiles/me -> 201 ProfileView; 409 — анкета вже є, 400 — немає фото. */
@@ -55,6 +57,17 @@ export class ProfilesController {
   @Get('me')
   getMine(@CurrentUser() user: JwtPayload) {
     return this.profilesService.getProfileView(user.sub);
+  }
+
+  /**
+   * Статистика профілю за тиждень і заповненість анкети (макет 09) -> 200 ProfileStats; 404 — анкети немає.
+   * Двосегментний шлях me/stats і так не збігається з :userId, але оголошуємо його до :userId,
+   * як і решту маршрутів 'me'.
+   */
+  @Get('me/stats')
+  @Roles('USER')
+  stats(@CurrentUser() user: JwtPayload) {
+    return this.profileStats.stats(user.sub);
   }
 
   /**

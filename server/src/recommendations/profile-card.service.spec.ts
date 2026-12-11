@@ -6,6 +6,7 @@ import {
   OWN_PROFILE,
   PROFILE_NOT_FOUND,
   ProfileCardService,
+  utcDay,
 } from './profile-card.service';
 
 const prisma = {
@@ -13,6 +14,7 @@ const prisma = {
   user: { findFirst: jest.fn() },
   interaction: { findUnique: jest.fn() },
   match: { findUnique: jest.fn() },
+  profileView: { createMany: jest.fn() },
 };
 const files = { url: (name: string) => `/uploads/${name}` };
 const service = new ProfileCardService(
@@ -149,6 +151,25 @@ describe('ProfileCardService.details (UC-06)', () => {
     prisma.profile.findUnique.mockResolvedValue(null);
     await expect(service.details('u1', 'u2')).rejects.toThrow(new ForbiddenException(NO_PROFILE));
   });
+
+  it('успіх — перегляд записується один на добу (skipDuplicates)', async () => {
+    await service.details('u1', 'u2');
+
+    expect(prisma.profileView.createMany).toHaveBeenCalledWith({
+      data: [{ viewerId: 'u1', targetId: 'u2', day: utcDay(new Date()) }],
+      skipDuplicates: true,
+    });
+  });
+
+  it('картку не повернуто (400, 403, 404) — перегляд не записується', async () => {
+    await expect(service.details('u1', 'u1')).rejects.toThrow(BadRequestException);
+    prisma.user.findFirst.mockResolvedValue(null);
+    await expect(service.details('u1', 'u2')).rejects.toThrow(NotFoundException);
+    prisma.profile.findUnique.mockResolvedValue(null);
+    await expect(service.details('u1', 'u2')).rejects.toThrow(ForbiddenException);
+
+    expect(prisma.profileView.createMany).not.toHaveBeenCalled();
+  });
 });
 
 describe('ProfileCardService.card', () => {
@@ -156,5 +177,16 @@ describe('ProfileCardService.card', () => {
     const viewer = await service.viewer('u1');
     const built = await service.card(viewer, 'u2', 0.42);
     expect(built?.card.matchPercent).toBe(42);
+  });
+});
+
+describe('utcDay', () => {
+  it('обрізає час до початку доби за UTC', () => {
+    expect(utcDay(new Date('2026-12-11T23:59:59+02:00')).toISOString()).toBe(
+      '2026-12-11T00:00:00.000Z',
+    );
+    expect(utcDay(new Date('2026-12-12T00:30:00+02:00')).toISOString()).toBe(
+      '2026-12-11T00:00:00.000Z',
+    );
   });
 });

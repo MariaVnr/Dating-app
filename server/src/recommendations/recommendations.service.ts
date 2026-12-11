@@ -108,6 +108,7 @@ export class RecommendationsService {
       // У стрічці matchPercent — оцінка з черги (H або S), а не перерахована S
       const built = await this.cards.card(viewer, item.candidateId, item.score);
       if (built) {
+        await this.cards.recordView(userId, item.candidateId); // картку показано — це перегляд
         const total = await this.prisma.recommendationQueueItem.count({ where: { userId } });
         return { card: built.card, remaining: total - 1 };
       }
