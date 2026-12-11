@@ -26,6 +26,8 @@ import {
   releaseExpiredBlocks,
   UNBLOCKED_DATA,
 } from '../common/blocking';
+import { ChatGateway } from '../chat/chat.gateway';
+import { userMatchesArgs } from '../chat/chat-queries';
 import { lockUser } from '../common/lock-user';
 import { FileStorageService } from '../files/file-storage.service';
 import { MailService } from '../mail/mail.service';
@@ -96,6 +98,7 @@ export class AdminService {
     private readonly prisma: PrismaService,
     private readonly files: FileStorageService,
     private readonly mail: MailService,
+    private readonly gateway: ChatGateway,
   ) {}
 
   // ---------- Користувачі (UC-18) ----------
@@ -231,8 +234,14 @@ export class AdminService {
       });
       // Більше не показуємо його в рекомендаціях інших
       await tx.recommendationQueueItem.deleteMany({ where: { candidateId: userId } });
-      return user;
+      // Його пари — щоб після транзакції прибрати ці чати в партнерів
+      const matches = await tx.match.findMany(userMatchesArgs(userId));
+      return { ...user, matches };
     });
+
+    // Сокети заблокованого — розірвати; партнерам — 'chat:deleted'
+    // (у списках чатів він і так зникне: фільтр співрозмовника ACTIVE)
+    this.gateway.userRemoved(userId, target.matches);
 
     try {
       await this.mail.sendBlocked(target.email, {

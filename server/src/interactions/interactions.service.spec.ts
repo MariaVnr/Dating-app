@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { createInteractionSchema } from '@dating/shared';
+import type { ChatGateway } from '../chat/chat.gateway';
 import type { FileStorageService } from '../files/file-storage.service';
 import type { PrismaService } from '../prisma/prisma.service';
 import { NO_PROFILE, ProfileCardService } from '../recommendations/profile-card.service';
@@ -13,7 +14,7 @@ import { ALREADY_RATED, InteractionsService } from './interactions.service';
 
 const prisma = {
   profile: { findUnique: jest.fn() },
-  user: { findFirst: jest.fn() },
+  user: { findFirst: jest.fn(), findUniqueOrThrow: jest.fn() },
   interaction: { create: jest.fn(), findUnique: jest.fn(), findMany: jest.fn() },
   recommendationQueueItem: { deleteMany: jest.fn() },
   match: { createMany: jest.fn(), findUniqueOrThrow: jest.fn() },
@@ -21,6 +22,7 @@ const prisma = {
   $queryRaw: jest.fn(),
 };
 const files = { url: (name: string) => `/uploads/${name}` };
+const gateway = { emitToUser: jest.fn(), isOnline: jest.fn() };
 const service = new InteractionsService(
   prisma as unknown as PrismaService,
   files as unknown as FileStorageService,
@@ -28,6 +30,7 @@ const service = new InteractionsService(
     prisma as unknown as PrismaService,
     files as unknown as FileStorageService,
   ),
+  gateway as unknown as ChatGateway,
 );
 
 // id як рядки: 'aaa' < 'bbb', тож у парі userA — завжди 'aaa'
@@ -41,7 +44,14 @@ beforeEach(() => {
   prisma.user.findFirst.mockResolvedValue({
     id: TARGET,
     name: 'Андрій',
+    birthDate: new Date('2000-01-01T00:00:00Z'),
     photos: [{ fileName: 'main.jpg' }],
+  });
+  prisma.user.findUniqueOrThrow.mockResolvedValue({
+    id: ME,
+    name: 'Олена',
+    birthDate: new Date('2002-06-12T00:00:00Z'),
+    photos: [],
   });
 });
 
@@ -88,6 +98,61 @@ describe('InteractionsService.rate', () => {
       data: [{ userAId: TARGET, userBId: ME }],
       skipDuplicates: true,
     });
+  });
+
+  it("пара створена: 'match:new' обом, кожному — дані іншого", async () => {
+    prisma.interaction.findUnique.mockResolvedValue({ type: 'LIKE' });
+    prisma.match.createMany.mockResolvedValue({ count: 1 });
+    prisma.match.findUniqueOrThrow.mockResolvedValue({ id: 'm1' });
+    gateway.isOnline.mockImplementation((id: string) => id === TARGET);
+
+    await service.rate(ME, { toUserId: TARGET, type: 'LIKE' });
+
+    expect(gateway.emitToUser.mock.calls).toEqual([
+      [
+        ME,
+        'match:new',
+        {
+          matchId: 'm1',
+          partner: {
+            userId: TARGET,
+            name: 'Андрій',
+            age: expect.any(Number),
+            photoUrl: '/uploads/main.jpg',
+            online: true,
+          },
+        },
+      ],
+      [
+        TARGET,
+        'match:new',
+        {
+          matchId: 'm1',
+          partner: {
+            userId: ME,
+            name: 'Олена',
+            age: expect.any(Number),
+            photoUrl: null,
+            online: false,
+          },
+        },
+      ],
+    ]);
+    // Подія — лише після завершення транзакції
+    expect(gateway.emitToUser.mock.invocationCallOrder[0]).toBeGreaterThan(
+      prisma.$transaction.mock.invocationCallOrder[0],
+    );
+  });
+
+  it("без пари (лайк без зустрічного, пропуск, гонка) — 'match:new' не надсилається", async () => {
+    prisma.interaction.findUnique.mockResolvedValue(null);
+    await service.rate(ME, { toUserId: TARGET, type: 'LIKE' });
+    await service.rate(ME, { toUserId: TARGET, type: 'SKIP' });
+    prisma.interaction.findUnique.mockResolvedValue({ type: 'LIKE' });
+    prisma.match.createMany.mockResolvedValue({ count: 0 });
+    await service.rate(ME, { toUserId: TARGET, type: 'LIKE' });
+
+    expect(gateway.emitToUser).not.toHaveBeenCalled();
   });
 
   it('гонка: пару вже створила інша транзакція — другої не буде, помилки теж', async () => {

@@ -279,7 +279,10 @@ function applyScenario(users: DemoUser[], now: Date) {
 
 type Rating = { fromUserId: string; toUserId: string; type: InteractionType };
 
-function makeRatings(users: (DemoUser & { id: string })[]): Rating[] {
+function makeRatings(
+  users: (DemoUser & { id: string })[],
+  now: Date,
+): { ratings: Rating[]; olenaChats: string[] } {
   const ratings = new Map<string, Rating>(); // ключ «хто>кого» — одна оцінка на пару
   const rate = (from: string, to: string, type: InteractionType) =>
     ratings.set(`${from}>${to}`, { fromUserId: from, toUserId: to, type });
@@ -287,15 +290,12 @@ function makeRatings(users: (DemoUser & { id: string })[]): Rating[] {
   const [olena, ...others] = users;
   const admirers = users.slice(1, 4);
 
-  // Олена: 20 оцінок чоловіків (крім demo02–04, щоб вони лишились у стрічці), з них 5 лайків
   const ratedByOlena = sample(
     others.filter((u) => u.gender === 'MALE' && u.index > 4),
     20,
   );
   ratedByOlena.forEach((u, i) => rate(olena.id, u.id, i < 5 ? 'LIKE' : 'SKIP'));
 
-  // demo05–demo34 оцінюють по 20–28 анкет бажаної статі; лайк — з імовірністю 45 %.
-  // Так у багатьох ≥ 20 оцінок, а в Олени з'являються «сусіди» зі схожими лайками
   for (const u of users.slice(4, 34)) {
     const pool = others.filter(
       (c) => c.id !== u.id && (u.preferredGender === null || c.gender === u.preferredGender),
@@ -305,8 +305,37 @@ function makeRatings(users: (DemoUser & { id: string })[]): Rating[] {
   }
 
   for (const a of admirers) rate(a.id, olena.id, 'LIKE');
-  return [...ratings.values()];
+
+  const reported = new Set(DEMO_COMPLAINTS.map(([, target]) => target));
+  const olenaChats = users
+    .filter(
+      (u) =>
+        u.gender === 'MALE' &&
+        u.index > 4 &&
+        fitsFilters(olena, u) &&
+        fitsFilters(u, olena) &&
+        !reported.has(u.index) &&
+        !ratings.has(`${olena.id}>${u.id}`),
+    )
+    .sort((a, b) => Number(isActiveToday(b, now)) - Number(isActiveToday(a, now)))
+    .slice(0, 4)
+    .map((u) => u.id);
+  for (const id of olenaChats) {
+    rate(olena.id, id, 'LIKE');
+    rate(id, olena.id, 'LIKE');
+  }
+  return { ratings: [...ratings.values()], olenaChats };
 }
+
+function fitsFilters(seeker: DemoUser, candidate: DemoUser): boolean {
+  return (
+    (seeker.preferredGender === null || candidate.gender === seeker.preferredGender) &&
+    candidate.age >= seeker.ageMin &&
+    candidate.age <= seeker.ageMax
+  );
+}
+
+const isActiveToday = (u: DemoUser, now: Date) => now.getTime() - u.lastActiveAt.getTime() < DAY_MS;
 
 type DatedRating = Rating & { createdAt: Date };
 
@@ -344,6 +373,128 @@ function mutualMatches(ratings: DatedRating[]) {
     pairs.set(`${userAId}>${userBId}`, { userAId, userBId, createdAt });
   }
   return [...pairs.values()];
+}
+
+// ---------- Повідомлення (чати) ----------
+
+type Line = ['me' | 'them', string];
+
+const OLENA_DIALOGS: { unread: number; lines: Line[] }[] = [
+  {
+    unread: 2,
+    lines: [
+      ['them', 'Привіт! Бачу, ти теж любиш подорожі. Де була востаннє?'],
+      ['me', 'Привіт! Восени їздила в Карпати, на Говерлу.'],
+      ['them', 'Ого, круто! Я тільки збираюсь туди взимку.'],
+      ['me', 'Взимку там дуже гарно, але потрібне добре спорядження.'],
+      ['them', 'Порадиш, що взяти?'],
+      ['them', "І, може, вип'ємо якось кави - розкажеш детальніше?"],
+    ],
+  },
+  {
+    unread: 0,
+    lines: [
+      ['them', 'Привіт! Як минають вихідні?'],
+      ['me', 'Привіт! Була на волонтерстві в притулку для тварин.'],
+      ['them', 'Це дуже класно. Давно там допомагаєш?'],
+      ['me', 'Уже майже рік, щосуботи.'],
+      ['them', 'Я теж хотів спробувати. Туди можна просто прийти?'],
+      ['me', 'Так, напиши мені в суботу - розповім, як записатися.'],
+      ['them', 'Домовились, дякую!'],
+      ['me', 'Нема за що :)'],
+    ],
+  },
+  {
+    unread: 1,
+    lines: [
+      ['me', 'Привіт! Що любиш робити у вільний час?'],
+      ['them', 'Привіт! Граю в настільні ігри з друзями. А ти?'],
+      ['me', 'О, я теж! Особливо «Кодові імена» великою компанією.'],
+      ['them', 'У четвер у нас ігровий вечір в антикафе. Приєднаєшся?'],
+    ],
+  },
+];
+
+/** Репліки для решти пар. */
+const SMALL_TALK = [
+  'Привіт!',
+  'Привіт, як справи?',
+  'Добре, дякую! А в тебе?',
+  'Теж непогано :)',
+  'Чим займаєшся на вихідних?',
+  'Люблю гуляти містом і пити каву.',
+  'Класні фото в анкеті!',
+  'Дякую :)',
+  'Може, зустрінемось якось?',
+  'Із задоволенням!',
+];
+
+type DemoMessage = {
+  matchId: string;
+  senderId: string;
+  text: string;
+  createdAt: Date;
+  readAt: Date | null;
+};
+
+/** count моментів у [from, to], від старих до нових. */
+const sortedTimes = (count: number, from: number, to: number) =>
+  Array.from({ length: count }, () => between(from, to)).sort((a, b) => +a - +b);
+
+/** Прочитано через 1-60 хв після надсилання, але не пізніше, ніж «зараз». */
+const readAfter = (sent: Date, now: Date) =>
+  new Date(Math.min(sent.getTime() + randInt(1, 60) * 60 * 1000, now.getTime()));
+
+function makeMessages(
+  matches: { id: string; userAId: string; userBId: string; createdAt: Date }[],
+  olenaId: string,
+  olenaChats: string[],
+  now: Date,
+): DemoMessage[] {
+  const messages: DemoMessage[] = [];
+  const partnerOf = (m: { userAId: string; userBId: string }, id: string) =>
+    m.userAId === id ? m.userBId : m.userAId;
+
+  // Олена: 3 листування за останні дні; 4-та пара - без повідомлень
+  OLENA_DIALOGS.forEach(({ unread, lines }, i) => {
+    const partnerId = olenaChats[i];
+    const match = matches.find((m) => partnerOf(m, olenaId) === partnerId);
+    if (!match) return;
+    const end = now.getTime() - 5 * 60 * 1000;
+    const start = Math.min(
+      Math.max(match.createdAt.getTime(), now.getTime() - 3 * DAY_MS),
+      end - HOUR_MS,
+    );
+    const times = sortedTimes(lines.length, start, end);
+    lines.forEach(([who, text], j) => {
+      const isUnread = j >= lines.length - unread; // останні unread реплік - від нього, не прочитані
+      messages.push({
+        matchId: match.id,
+        senderId: who === 'me' ? olenaId : partnerId,
+        text,
+        createdAt: times[j],
+        readAt: isUnread ? null : readAfter(times[j], now),
+      });
+    });
+  });
+
+  const scripted = new Set(olenaChats);
+  for (const m of matches) {
+    const withOlena = m.userAId === olenaId || m.userBId === olenaId;
+    if (withOlena && scripted.has(partnerOf(m, olenaId))) continue;
+    const times = sortedTimes(randInt(0, 6), m.createdAt.getTime(), now.getTime());
+    for (const at of times) {
+      const fresh = now.getTime() - at.getTime() < DAY_MS;
+      messages.push({
+        matchId: m.id,
+        senderId: random() < 0.5 ? m.userAId : m.userBId,
+        text: pick(SMALL_TALK),
+        createdAt: at,
+        readAt: fresh ? null : readAfter(at, now),
+      });
+    }
+  }
+  return messages;
 }
 
 // ---------- Перегляди анкет (статистика профілю) ----------
@@ -521,7 +672,8 @@ async function seed() {
     created.push({ ...u, id });
   }
 
-  const ratings = dateRatings(makeRatings(created), created, now);
+  const rated = makeRatings(created, now);
+  const ratings = dateRatings(rated.ratings, created, now);
   await prisma.interaction.createMany({ data: ratings });
   const matches = mutualMatches(ratings);
   await prisma.match.createMany({ data: matches });
@@ -530,6 +682,14 @@ async function seed() {
     skipDuplicates: true,
   });
   const complaints = await seedComplaints(created, now);
+  const { count: messages } = await prisma.message.createMany({
+    data: makeMessages(
+      await prisma.match.findMany({ where: { userA: { email: { endsWith: DEMO_DOMAIN } } } }),
+      created[0].id,
+      rated.olenaChats,
+      now,
+    ),
+  });
 
   const withCf = new Set(
     created
@@ -541,7 +701,8 @@ async function seed() {
   );
   console.log(
     `Демо-дані готові: користувачів ${created.length}, оцінок ${ratings.length}, пар ${matches.length}, ` +
-      `з колаборативною частиною ${withCf.size}, переглядів ${views}, скарг ${complaints}, ` +
+      `з колаборативною частиною ${withCf.size}, переглядів ${views}, повідомлень ${messages}, ` +
+      `скарг ${complaints}, ` +
       `заблоковано ${DEMO_BLOCKS.length}.`,
   );
   console.log(

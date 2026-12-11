@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { MulterModule } from '@nestjs/platform-express';
 import { Env } from '../config/env';
+import { ChatModule } from '../chat/chat.module';
 import { RecommendationsModule } from '../recommendations/recommendations.module';
 import { InterestsController } from './interests.controller';
 import { ProfilesController } from './profiles.controller';
@@ -10,6 +11,7 @@ import { ProfileStatsService } from './profile-stats.service';
 
 @Module({
   imports: [
+    ChatModule, // ChatGateway: 'chat:deleted' партнерам після видалення акаунта
     RecommendationsModule, // ProfileCardService для картки профілю (UC-06)
     // Налаштування FileInterceptor для цього модуля. Через registerAsync, бо ліміт береться
     // з .env (MAX_PHOTO_MB), а в декораторі @UseInterceptors(FileInterceptor(...)) ConfigService недоступний.

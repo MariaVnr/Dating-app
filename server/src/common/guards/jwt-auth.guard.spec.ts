@@ -17,6 +17,7 @@ function contextWith(authorization?: string) {
     headers: { authorization },
   };
   const context = {
+    getType: () => 'http',
     getHandler: () => undefined,
     getClass: () => undefined,
     switchToHttp: () => ({ getRequest: () => request }),
@@ -68,6 +69,15 @@ describe('JwtAuthGuard', () => {
 
     await expect(guard.canActivate(contextWith().context)).resolves.toBe(true);
     expect(prisma.user.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('подія Socket.IO (ws): пропускає без JwtService і БД — сокет перевірено при підключенні', async () => {
+    const wsContext = { getType: () => 'ws' } as unknown as ExecutionContext;
+
+    await expect(guard.canActivate(wsContext)).resolves.toBe(true);
+    expect(jwt.verifyAsync).not.toHaveBeenCalled();
+    expect(prisma.user.findUnique).not.toHaveBeenCalled();
+    expect(reflector.getAllAndOverride).not.toHaveBeenCalled();
   });
 
   it('без токена: 401', async () => {

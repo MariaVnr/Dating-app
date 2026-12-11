@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import type { ChatGateway } from '../chat/chat.gateway';
 import type { MailService } from '../mail/mail.service';
 import type { FileStorageService } from '../files/file-storage.service';
 import type { PrismaService } from '../prisma/prisma.service';
@@ -23,6 +24,7 @@ const prisma = {
     updateMany: jest.fn(),
   },
   recommendationQueueItem: { deleteMany: jest.fn() },
+  match: { findMany: jest.fn() },
   complaint: {
     groupBy: jest.fn(),
     count: jest.fn(),
@@ -37,10 +39,12 @@ const prisma = {
 };
 const files = { url: (name: string) => `/uploads/${name}` };
 const mail = { sendBlocked: jest.fn() };
+const gateway = { userRemoved: jest.fn() };
 const service = new AdminService(
   prisma as unknown as PrismaService,
   files as unknown as FileStorageService,
   mail as unknown as MailService,
+  gateway as unknown as ChatGateway,
 );
 
 const userRow = {
@@ -444,6 +448,24 @@ describe('AdminService — блокування (UC-12)', () => {
       until: null,
       comment: null,
     });
+  });
+
+  it("після транзакції: відключає сокети заблокованого і шле 'chat:deleted' партнерам", async () => {
+    const matches = [{ id: 'm1', userAId: 'u1', userBId: 'u2' }];
+    prisma.match.findMany.mockResolvedValue(matches);
+
+    await service.blockUser('admin', 'u1', { type: 'PERMANENT', reason: 'SPAM' });
+
+    expect(gateway.userRemoved).toHaveBeenCalledWith('u1', matches);
+  });
+
+  it('помилка (вже заблоковано) — сокетів не чіпаємо', async () => {
+    prisma.user.findUnique.mockResolvedValue(target({ status: 'BLOCKED' }));
+
+    await expect(
+      service.blockUser('admin', 'u1', { type: 'PERMANENT', reason: 'SPAM' }),
+    ).rejects.toThrow(ConflictException);
+    expect(gateway.userRemoved).not.toHaveBeenCalled();
   });
 
   it('спершу блокує рядок User, потім читає', async () => {

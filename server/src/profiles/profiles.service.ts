@@ -17,6 +17,8 @@ import {
   type ProfileView,
   type UpdateProfileDto,
 } from '@dating/shared';
+import { ChatGateway } from '../chat/chat.gateway';
+import { userMatchesArgs } from '../chat/chat-queries';
 import { lockUser } from '../common/lock-user';
 import { FileStorageService, type UploadedImage } from '../files/file-storage.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -59,6 +61,7 @@ export class ProfilesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly files: FileStorageService,
+    private readonly gateway: ChatGateway,
   ) {}
 
   /** Словник інтересів для вибору в анкеті: згруповано за категорією, всередині — за назвою. */
@@ -225,13 +228,17 @@ export class ProfilesService {
   // ---------- Видалення профілю ----------
 
   async deleteAccount(userId: string): Promise<void> {
-    const fileNames = await this.prisma.$transaction(async (tx) => {
+    const { fileNames, matches } = await this.prisma.$transaction(async (tx) => {
       await lockUser(tx, userId);
       const photos = await tx.photo.findMany({ where: { userId }, select: { fileName: true } });
+      // Пари читаємо до видалення: разом з User каскадом зникнуть і вони
+      const matches = await tx.match.findMany(userMatchesArgs(userId));
       await tx.user.delete({ where: { id: userId } });
-      return photos.map((p) => p.fileName);
+      return { fileNames: photos.map((p) => p.fileName), matches };
     });
     await Promise.all(fileNames.map((name) => this.files.remove(name)));
+    // Інші вкладки цього користувача — відключити; партнерам — 'chat:deleted'
+    this.gateway.userRemoved(userId, matches);
   }
 
   // ---------- Фото ----------

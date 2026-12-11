@@ -13,3 +13,4 @@ export * from './complaints.js';
 export * from './admin.js';
 export * from './plural.js';
 export * from './profile-stats.js';
+export * from './chat.js';

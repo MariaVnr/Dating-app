@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AGE_RANGE_MESSAGE } from '@dating/shared';
+import type { ChatGateway } from '../chat/chat.gateway';
 import type { FileStorageService, UploadedImage } from '../files/file-storage.service';
 import type { PrismaService } from '../prisma/prisma.service';
 import { ProfilesService } from './profiles.service';
@@ -12,6 +13,7 @@ const prisma = {
   profile: { findUnique: jest.fn(), create: jest.fn(), update: jest.fn() },
   profileInterest: { deleteMany: jest.fn(), createMany: jest.fn() },
   recommendationQueueItem: { deleteMany: jest.fn() },
+  match: { findMany: jest.fn() },
   photo: {
     count: jest.fn(),
     create: jest.fn(),
@@ -35,9 +37,11 @@ function expectLockedFirst(other: jest.Mock) {
   );
 }
 const files = { save: jest.fn(), remove: jest.fn(), url: (name: string) => `/uploads/${name}` };
+const gateway = { userRemoved: jest.fn() };
 const service = new ProfilesService(
   prisma as unknown as PrismaService,
   files as unknown as FileStorageService,
+  gateway as unknown as ChatGateway,
 );
 
 const photo = (id: string, position: number) => ({
@@ -430,12 +434,30 @@ describe('ProfilesService.deleteAccount', () => {
     );
   });
 
+  it("пари читаються до видалення; після — відключення сокетів і 'chat:deleted' партнерам", async () => {
+    const matches = [{ id: 'm1', userAId: 'u1', userBId: 'u2' }];
+    prisma.photo.findMany.mockResolvedValue([]);
+    prisma.match.findMany.mockResolvedValue(matches);
+
+    await service.deleteAccount('u1');
+
+    expect(prisma.match.findMany).toHaveBeenCalledWith({
+      where: { deletedAt: null, OR: [{ userAId: 'u1' }, { userBId: 'u1' }] },
+      select: { id: true, userAId: true, userBId: true },
+    });
+    expect(prisma.match.findMany.mock.invocationCallOrder[0]).toBeLessThan(
+      prisma.user.delete.mock.invocationCallOrder[0],
+    );
+    expect(gateway.userRemoved).toHaveBeenCalledWith('u1', matches);
+  });
+
   it('помилка БД — файли лишаються на диску', async () => {
     prisma.photo.findMany.mockResolvedValue([{ fileName: 'a.jpg' }]);
     prisma.user.delete.mockRejectedValue(new Error('db'));
 
     await expect(service.deleteAccount('u1')).rejects.toThrow('db');
     expect(files.remove).not.toHaveBeenCalled();
+    expect(gateway.userRemoved).not.toHaveBeenCalled();
   });
 });
 
