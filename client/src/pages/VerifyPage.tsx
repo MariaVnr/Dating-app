@@ -8,7 +8,8 @@ import { AlertError } from '../components/Field';
 import { ClockIcon } from '../components/icons';
 import { Stepper } from '../components/Stepper';
 import { useStartSession } from '../hooks/auth';
-import { errorMessage, zodFieldErrors } from '../utils/form';
+import { useFormValidation } from '../hooks/useFormValidation';
+import { errorMessage } from '../utils/form';
 
 /** Скільки секунд кнопка «Надіслати ще раз» неактивна (як OTP_RESEND_COOLDOWN_SECONDS на сервері). */
 const RESEND_COOLDOWN = 60;
@@ -32,7 +33,8 @@ export function VerifyPage() {
   const startSession = useStartSession();
 
   const [code, setCode] = useState('');
-  const [codeError, setCodeError] = useState<string>();
+  // Хук — до раннього return нижче: React вимагає однаковий порядок хуків при кожному рендері
+  const validation = useFormValidation(verifyOtpSchema, { email, code });
   // Якщо код щойно надіслано (після реєстрації чи входу), таймер стартує одразу
   const [secondsLeft, setSecondsLeft] = useState(location.state?.codeSent ? RESEND_COOLDOWN : 0);
 
@@ -68,17 +70,20 @@ export function VerifyPage() {
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    const result = verifyOtpSchema.safeParse({ email, code });
+    const { result } = validation;
     if (!result.success) {
-      setCodeError(zodFieldErrors(result.error).code ?? zodFieldErrors(result.error).email);
+      validation.touchAll(); // Enter у полі при неповному коді — показуємо помилку
       return;
     }
-    setCodeError(undefined);
     verify.mutate(result.data);
   };
 
+  // Email з адреси сторінки користувач не вводить, тому його помилку (якщо адресу зіпсовано)
+  // показуємо одразу, без touched — інакше кнопка була б неактивною без пояснення
+  const codeError = validation.errorFor('code') ?? validation.errors.email;
+
   return (
-    <form className="form" onSubmit={handleSubmit} noValidate>
+    <form className="form" onSubmit={handleSubmit} onBlur={validation.handleBlur} noValidate>
       <Stepper current={2} />
       <Link to="/register" className="back-link">
         ← Назад
@@ -120,7 +125,11 @@ export function VerifyPage() {
 
       {/* Повідомлення сервера показуємо як є: «Невірний код. Залишилось спроб: 3» тощо */}
       {verify.isError && <AlertError>{errorMessage(verify.error)}</AlertError>}
-      <button type="submit" className="btn primary block" disabled={verify.isPending}>
+      <button
+        type="submit"
+        className="btn primary block"
+        disabled={!validation.isValid || verify.isPending}
+      >
         {verify.isPending ? 'Перевіряємо…' : 'Підтвердити'}
       </button>
 

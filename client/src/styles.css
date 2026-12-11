@@ -676,3 +676,11 @@ h3 {
   font-size: 14px;
   color: var(--success);
 }
+
+/* Підказка під неактивною кнопкою відправки (ТЗ: кнопка заблокована до коректного заповнення) */
+.submit-hint {
+  margin-top: -12px; /* ближче до кнопки, ніж звичайний відступ між полями (20px) */
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-muted);
+}

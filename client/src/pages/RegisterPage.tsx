@@ -6,7 +6,8 @@ import { register } from '../api/auth';
 import { AlertError, Field, PasswordInput } from '../components/Field';
 import { CalendarIcon, LockIcon, MailIcon, UserIcon } from '../components/icons';
 import { Stepper } from '../components/Stepper';
-import { apiFieldErrors, errorMessage, zodFieldErrors, type FieldErrors } from '../utils/form';
+import { useFormValidation } from '../hooks/useFormValidation';
+import { apiFieldErrors, errorMessage } from '../utils/form';
 
 const EMPTY_FORM = {
   email: '',
@@ -20,7 +21,8 @@ const EMPTY_FORM = {
 /** UC-01: реєстрація. Після успіху — введення OTP-коду з листа. */
 export function RegisterPage() {
   const [form, setForm] = useState(EMPTY_FORM);
-  const [errors, setErrors] = useState<FieldErrors>({});
+  // Та сама схема, що й на сервері, — перевіряється при кожній зміні форми
+  const validation = useFormValidation(registerSchema, form);
   const navigate = useNavigate();
 
   const mutation = useMutation({
@@ -28,22 +30,22 @@ export function RegisterPage() {
     // email у відповіді вже нормалізований сервером (без пробілів, малими літерами)
     onSuccess: ({ email }) =>
       navigate(`/verify?email=${encodeURIComponent(email)}`, { state: { codeSent: true } }),
-    onError: (error) => setErrors(apiFieldErrors(error)),
+    onError: (error) => validation.setServerErrors(apiFieldErrors(error)),
   });
 
   // Одна функція на всі поля: name елемента збігається з ключем у form
-  const handleChange = (e: ChangeEvent<HTMLInputElement>) =>
+  const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
     setForm({ ...form, [e.target.name]: e.target.value });
+    validation.clearServerError(e.target.name);
+  };
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault(); // без цього браузер перезавантажив би сторінку
-    // Та сама схема, що й на сервері: помилки видно одразу, без запиту
-    const result = registerSchema.safeParse(form);
-    if (!result.success) {
-      setErrors(zodFieldErrors(result.error));
+    // Кнопка неактивна, поки форма неправильна, але Enter у полі теж надсилає форму — перевіряємо ще раз
+    if (!validation.isValid) {
+      validation.touchAll();
       return;
     }
-    setErrors({});
     // Надсилаємо саме введені значення: дата лишається рядком «РРРР-ММ-ДД», сервер перевірить ще раз
     mutation.mutate(form as RegisterInput);
   };
@@ -55,7 +57,7 @@ export function RegisterPage() {
       : null;
 
   return (
-    <form className="form" onSubmit={handleSubmit} noValidate>
+    <form className="form" onSubmit={handleSubmit} onBlur={validation.handleBlur} noValidate>
       <Stepper current={1} />
       <div className="auth-head">
         <h1 className="auth-title">Створення акаунту</h1>
@@ -64,7 +66,7 @@ export function RegisterPage() {
         </p>
       </div>
 
-      <Field label="Електронна пошта" error={errors.email} icon={<MailIcon />}>
+      <Field label="Електронна пошта" error={validation.errorFor('email')} icon={<MailIcon />}>
         <input
           className="input"
           name="email"
@@ -76,7 +78,7 @@ export function RegisterPage() {
       </Field>
       <Field
         label="Пароль"
-        error={errors.password}
+        error={validation.errorFor('password')}
         hint="мін. 8 символів, літера та цифра"
         icon={<LockIcon />}
       >
@@ -87,7 +89,11 @@ export function RegisterPage() {
           onChange={handleChange}
         />
       </Field>
-      <Field label="Повторіть пароль" error={errors.confirmPassword} icon={<LockIcon />}>
+      <Field
+        label="Повторіть пароль"
+        error={validation.errorFor('confirmPassword')}
+        icon={<LockIcon />}
+      >
         <PasswordInput
           name="confirmPassword"
           autoComplete="new-password"
@@ -95,7 +101,7 @@ export function RegisterPage() {
           onChange={handleChange}
         />
       </Field>
-      <Field label="Ім'я" error={errors.name} icon={<UserIcon />}>
+      <Field label="Ім'я" error={validation.errorFor('name')} icon={<UserIcon />}>
         <input
           className="input"
           name="name"
@@ -104,7 +110,11 @@ export function RegisterPage() {
           onChange={handleChange}
         />
       </Field>
-      <Field label="Дата народження" error={errors.birthDate} icon={<CalendarIcon />}>
+      <Field
+        label="Дата народження"
+        error={validation.errorFor('birthDate')}
+        icon={<CalendarIcon />}
+      >
         <input
           className="input"
           name="birthDate"
@@ -116,7 +126,7 @@ export function RegisterPage() {
 
       {/* Група радіокнопок — fieldset, бо label може належати лише одному полю.
           Самі radio лишаються (клавіатура, диктор), а вигляд кнопок дає клас segmented */}
-      <fieldset className={errors.gender ? 'field has-error' : 'field'}>
+      <fieldset className={validation.errorFor('gender') ? 'field has-error' : 'field'}>
         <legend>Стать</legend>
         <div className="segmented">
           <label>
@@ -140,13 +150,26 @@ export function RegisterPage() {
             Чоловік
           </label>
         </div>
-        {errors.gender && <span className="field-error">{errors.gender}</span>}
+        {validation.errorFor('gender') && (
+          <span className="field-error">{validation.errorFor('gender')}</span>
+        )}
       </fieldset>
 
       {formError && <AlertError>{formError}</AlertError>}
-      <button type="submit" className="btn primary block" disabled={mutation.isPending}>
+      {/* ТЗ: кнопка підтвердження заблокована до коректного заповнення обов'язкових полів */}
+      <button
+        type="submit"
+        className="btn primary block"
+        disabled={!validation.isValid || mutation.isPending}
+        aria-describedby={validation.isValid ? undefined : 'submit-hint'}
+      >
         {mutation.isPending ? 'Надсилаємо…' : 'Продовжити'}
       </button>
+      {!validation.isValid && (
+        <p id="submit-hint" className="submit-hint">
+          Кнопка стане активною після коректного заповнення всіх полів
+        </p>
+      )}
 
       <p className="form-footer">
         Вже є акаунт? <Link to="/login">Увійти</Link>

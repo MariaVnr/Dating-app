@@ -7,12 +7,13 @@ import { ApiError } from '../api/http';
 import { AlertError, Field, PasswordInput } from '../components/Field';
 import { LockIcon, MailIcon } from '../components/icons';
 import { ME_KEY, useStartSession } from '../hooks/auth';
-import { apiFieldErrors, errorMessage, zodFieldErrors, type FieldErrors } from '../utils/form';
+import { useFormValidation } from '../hooks/useFormValidation';
+import { apiFieldErrors, errorMessage } from '../utils/form';
 
 /** UC-02: вхід за email і паролем. */
 export function LoginPage() {
   const [form, setForm] = useState({ email: '', password: '' });
-  const [errors, setErrors] = useState<FieldErrors>({});
+  const validation = useFormValidation(loginSchema, form);
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
@@ -33,7 +34,7 @@ export function LoginPage() {
       else navigate(me.hasProfile ? '/feed' : '/profile', { replace: true });
     },
     onError: async (error, dto) => {
-      setErrors(apiFieldErrors(error));
+      validation.setServerErrors(apiFieldErrors(error));
       // Пароль правильний, але email не підтверджено → одразу надсилаємо новий код і ведемо на /verify
       if (error instanceof ApiError && error.code === ERROR_CODES.EMAIL_NOT_VERIFIED) {
         let codeSent = false;
@@ -48,17 +49,18 @@ export function LoginPage() {
     },
   });
 
-  const handleChange = (e: ChangeEvent<HTMLInputElement>) =>
+  const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
     setForm({ ...form, [e.target.name]: e.target.value });
+    validation.clearServerError(e.target.name);
+  };
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    const result = loginSchema.safeParse(form);
+    const { result } = validation;
     if (!result.success) {
-      setErrors(zodFieldErrors(result.error));
+      validation.touchAll(); // Enter у полі при неправильній формі — показуємо помилки
       return;
     }
-    setErrors({});
     mutation.mutate(result.data); // email уже без пробілів і малими літерами
   };
 
@@ -73,7 +75,7 @@ export function LoginPage() {
       : null;
 
   return (
-    <form className="form" onSubmit={handleSubmit} noValidate>
+    <form className="form" onSubmit={handleSubmit} onBlur={validation.handleBlur} noValidate>
       <div className="auth-head">
         <h1 className="auth-title">З поверненням!</h1>
         <p className="auth-subtitle">
@@ -81,7 +83,7 @@ export function LoginPage() {
         </p>
       </div>
 
-      <Field label="Електронна пошта" error={errors.email} icon={<MailIcon />}>
+      <Field label="Електронна пошта" error={validation.errorFor('email')} icon={<MailIcon />}>
         <input
           className="input"
           name="email"
@@ -91,7 +93,7 @@ export function LoginPage() {
           onChange={handleChange}
         />
       </Field>
-      <Field label="Пароль" error={errors.password} icon={<LockIcon />}>
+      <Field label="Пароль" error={validation.errorFor('password')} icon={<LockIcon />}>
         <PasswordInput
           name="password"
           autoComplete="current-password"
@@ -101,7 +103,11 @@ export function LoginPage() {
       </Field>
 
       {formError && <AlertError>{formError}</AlertError>}
-      <button type="submit" className="btn primary block" disabled={mutation.isPending}>
+      <button
+        type="submit"
+        className="btn primary block"
+        disabled={!validation.isValid || mutation.isPending}
+      >
         {mutation.isPending ? 'Входимо…' : 'Увійти'}
       </button>
 
