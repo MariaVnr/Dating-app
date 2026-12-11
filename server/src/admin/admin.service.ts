@@ -362,14 +362,15 @@ export class AdminService {
   }
 
   private async complaintsStats() {
-    const [pending, closedThisWeek, blockedAccounts] = await Promise.all([
+    const [pending, closedThisWeek, all, blockedAccounts] = await Promise.all([
       this.prisma.complaint.count({ where: { status: 'PENDING' } }),
       this.prisma.complaint.count({
         where: { resolvedAt: { gte: new Date(Date.now() - WEEK_MS) } },
       }),
+      this.prisma.complaint.count(), // для вкладки «Усі · N»
       this.prisma.user.count({ where: { role: 'USER', status: 'BLOCKED' } }),
     ]);
-    return { pending, closedThisWeek, blockedAccounts };
+    return { all, pending, closedThisWeek, blockedAccounts };
   }
 
   private toComplaintRow(c: ComplaintRowData): AdminComplaintRow {

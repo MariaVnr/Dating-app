@@ -167,6 +167,8 @@ export interface AdminComplaintRow {
 }
 
 export interface AdminComplaintsStats {
+  /** Усі скарги будь-якого статусу. */
+  all: number;
   pending: number;
   /** Розглянуто за останні 7 діб. */
   closedThisWeek: number;

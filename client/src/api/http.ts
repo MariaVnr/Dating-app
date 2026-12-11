@@ -1,4 +1,4 @@
-import type { ErrorCode } from '@dating/shared';
+import { ERROR_CODES, type BlockInfo, type ErrorCode } from '@dating/shared';
 import { useAuthStore } from '../store/auth';
 
 export class ApiError extends Error {
@@ -7,6 +7,8 @@ export class ApiError extends Error {
     message: string,
     public readonly code: ErrorCode | undefined = undefined,
     public readonly fieldErrors: Record<string, string[] | undefined> = {},
+    /** Додаткові дані помилки; для ACCOUNT_BLOCKED — відомості про блокування (BlockInfo). */
+    public readonly details: unknown = undefined,
   ) {
     super(message);
   }
@@ -28,8 +30,19 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!res.ok) {
     // 401 на захищеному запиті = токен недійсний (вийшли на іншому пристрої, прострочився тощо)
     if (res.status === 401 && !PUBLIC_PATHS.includes(path)) useAuthStore.getState().logout();
+    // Акаунт заблокували (навіть посеред роботи): будь-який запит отримає 403 ACCOUNT_BLOCKED,
+    // і RequireAuth переведе на екран блокування
+    if (res.status === 403 && data?.code === ERROR_CODES.ACCOUNT_BLOCKED && data.blocked) {
+      useAuthStore.getState().setBlocked(data.blocked as BlockInfo);
+    }
     const message = Array.isArray(data?.message) ? data.message.join(', ') : data?.message;
-    throw new ApiError(res.status, message ?? `Помилка ${res.status}`, data?.code, data?.errors);
+    throw new ApiError(
+      res.status,
+      message ?? `Помилка ${res.status}`,
+      data?.code,
+      data?.errors,
+      data?.blocked,
+    );
   }
   return data as T;
 }

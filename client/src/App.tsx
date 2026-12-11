@@ -1,4 +1,8 @@
-import { Route, Routes } from 'react-router';
+import { Navigate, Route, Routes } from 'react-router';
+import { AdminLayout } from './components/AdminLayout';
+import { ComplaintsPage } from './pages/admin/ComplaintsPage';
+import { UsersPage } from './pages/admin/UsersPage';
+import { UserPage } from './pages/admin/UserPage';
 import { AuthLayout } from './components/AuthLayout';
 import { Layout } from './components/Layout';
 import { RequireAuth } from './components/RequireAuth';
@@ -11,6 +15,7 @@ import { PlaceholderPage } from './pages/PlaceholderPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { PrivacyPage } from './pages/PrivacyPage';
 import { RulesPage } from './pages/RulesPage';
+import { BlockedPage } from './pages/BlockedPage';
 import { PublicLayout } from './components/PublicLayout';
 import { OnboardingPage } from './pages/onboarding/OnboardingPage';
 import { ProfilePage } from './pages/profile/ProfilePage';
@@ -67,6 +72,17 @@ export function App() {
         <Route index element={<HomePage />} />
         <Route path="privacy" element={<PrivacyPage />} />
         <Route path="rules" element={<RulesPage />} />
+        <Route path="blocked" element={<BlockedPage />} />
+      </Route>
+
+      {/* Адмінка (UC-11, UC-12, UC-18): свій каркас з бічною панеллю, лише для ADMIN */}
+      <Route element={<RequireAuth role="ADMIN" />}>
+        <Route path="admin" element={<AdminLayout />}>
+          <Route index element={<Navigate to="complaints" replace />} />
+          <Route path="complaints" element={<ComplaintsPage />} />
+          <Route path="users" element={<UsersPage />} />
+          <Route path="users/:userId" element={<UserPage />} />
+        </Route>
       </Route>
 
       <Route element={<Layout />}>
@@ -79,13 +95,6 @@ export function App() {
             <Route path="chats" element={<PlaceholderPage title="Чати" uc="UC-09" />} />
             <Route path="profile" element={<ProfilePage />} />
           </Route>
-        </Route>
-
-        <Route element={<RequireAuth role="ADMIN" />}>
-          <Route
-            path="admin"
-            element={<PlaceholderPage title="Адміністрування" uc="UC-11, UC-18" />}
-          />
         </Route>
 
         <Route path="*" element={<NotFoundPage />} />

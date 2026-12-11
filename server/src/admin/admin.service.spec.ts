@@ -253,7 +253,8 @@ describe('AdminService — скарги (UC-11)', () => {
     prisma.complaint.count
       .mockResolvedValueOnce(1) // total
       .mockResolvedValueOnce(5) // pending
-      .mockResolvedValueOnce(2); // closedThisWeek
+      .mockResolvedValueOnce(2) // closedThisWeek
+      .mockResolvedValueOnce(9); // all
     prisma.user.count.mockResolvedValue(3); // blockedAccounts
 
     const page = await service.listComplaints({ status: 'PENDING', page: 1 });
@@ -263,7 +264,7 @@ describe('AdminService — скарги (UC-11)', () => {
       total: 1,
       page: 1,
       pageSize: 20,
-      stats: { pending: 5, closedThisWeek: 2, blockedAccounts: 3 },
+      stats: { all: 9, pending: 5, closedThisWeek: 2, blockedAccounts: 3 },
       items: [
         {
           id: 'c1',

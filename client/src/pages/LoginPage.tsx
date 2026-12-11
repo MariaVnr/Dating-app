@@ -1,13 +1,14 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, type Location } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ERROR_CODES, loginSchema, type LoginDto } from '@dating/shared';
+import { ERROR_CODES, loginSchema, type BlockInfo, type LoginDto } from '@dating/shared';
 import { getMe, login, resendOtp } from '../api/auth';
 import { ApiError } from '../api/http';
 import { AlertError, Field, PasswordInput } from '../components/Field';
 import { LockIcon, MailIcon } from '../components/icons';
 import { ME_KEY, useStartSession } from '../hooks/auth';
 import { useFormValidation } from '../hooks/useFormValidation';
+import { useAuthStore } from '../store/auth';
 import { apiFieldErrors, errorMessage } from '../utils/form';
 import { homePathFor } from '../utils/home-path';
 
@@ -37,6 +38,12 @@ export function LoginPage() {
     },
     onError: async (error, dto) => {
       validation.setServerErrors(apiFieldErrors(error));
+      // Акаунт заблоковано адміністратором -> окремий екран з причиною і строком (макет 13c)
+      if (error instanceof ApiError && error.code === ERROR_CODES.ACCOUNT_BLOCKED) {
+        if (error.details) useAuthStore.getState().setBlocked(error.details as BlockInfo);
+        navigate('/blocked');
+        return;
+      }
       // Пароль правильний, але email не підтверджено → одразу надсилаємо новий код і ведемо на /verify
       if (error instanceof ApiError && error.code === ERROR_CODES.EMAIL_NOT_VERIFIED) {
         let codeSent = false;
@@ -66,11 +73,14 @@ export function LoginPage() {
     mutation.mutate(result.data); // email уже без пробілів і малими літерами
   };
 
-  // INVALID_CREDENTIALS і ACCOUNT_BLOCKED сервер повертає з готовим текстом — показуємо над кнопкою
+  // INVALID_CREDENTIALS сервер повертає з готовим текстом — показуємо над кнопкою.
+  // EMAIL_NOT_VERIFIED і ACCOUNT_BLOCKED ведуть на інші сторінки, тут їх не показуємо
   const formError =
     mutation.isError &&
     !(
-      mutation.error instanceof ApiError && mutation.error.code === ERROR_CODES.EMAIL_NOT_VERIFIED
+      mutation.error instanceof ApiError &&
+      (mutation.error.code === ERROR_CODES.EMAIL_NOT_VERIFIED ||
+        mutation.error.code === ERROR_CODES.ACCOUNT_BLOCKED)
     ) &&
     Object.keys(apiFieldErrors(mutation.error)).length === 0
       ? errorMessage(mutation.error)
