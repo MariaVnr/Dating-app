@@ -22,8 +22,8 @@ export const useRecommendationSettings = () =>
 /**
  * UC-14: отримані лайки.
  */
-export const useReceivedLikes = (enabled = true) =>
-  useQuery({ queryKey: RECEIVED_LIKES_KEY, queryFn: getReceivedLikes, enabled });
+export const useReceivedLikes = () =>
+  useQuery({ queryKey: RECEIVED_LIKES_KEY, queryFn: getReceivedLikes });
 
 /** UC-06: картка профілю /users/:userId. */
 export const useProfileDetails = (userId: string) =>

@@ -195,3 +195,15 @@ export const ChartIcon = (p: IconProps) => (
     <path d="m7 15 4-4 3 3 6-6" />
   </Icon>
 );
+export const FlameIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M12 22c4 0 7-2.7 7-6.6 0-3.9-2.6-6.3-4.3-9.4-.4 2.1-1.5 3.5-2.9 4.3C11.7 7.4 10.4 4.4 8 2c.3 3.7-3 6.4-3 10.8C5 18.9 8 22 12 22Z" />
+  </Icon>
+);
+export const LogoutIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+    <path d="m16 17 5-5-5-5" />
+    <path d="M21 12H9" />
+  </Icon>
+);

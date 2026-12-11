@@ -4,7 +4,7 @@ import { ComplaintsPage } from './pages/admin/ComplaintsPage';
 import { UsersPage } from './pages/admin/UsersPage';
 import { UserPage } from './pages/admin/UserPage';
 import { AuthLayout } from './components/AuthLayout';
-import { Layout } from './components/Layout';
+import { AppLayout } from './components/AppLayout';
 import { RequireAuth } from './components/RequireAuth';
 import { RequireProfile } from './components/RequireProfile';
 import { HomePage } from './pages/HomePage';
@@ -61,7 +61,7 @@ export function App() {
         }
       />
 
-      {/* UC-15: створення анкети — своя шапка (логотип і «Вийти»), без навігації Layout */}
+      {/* UC-15: створення анкети — своя шапка (логотип і «Вийти»), без бічної панелі */}
       <Route element={<RequireAuth />}>
         <Route path="onboarding" element={<OnboardingPage />} />
       </Route>
@@ -73,6 +73,8 @@ export function App() {
         <Route path="privacy" element={<PrivacyPage />} />
         <Route path="rules" element={<RulesPage />} />
         <Route path="blocked" element={<BlockedPage />} />
+        {/* 404 — у публічному каркасі: її бачить і гість */}
+        <Route path="*" element={<NotFoundPage />} />
       </Route>
 
       {/* Адмінка (UC-11, UC-12, UC-18): свій каркас з бічною панеллю, лише для ADMIN */}
@@ -85,10 +87,10 @@ export function App() {
         </Route>
       </Route>
 
-      <Route element={<Layout />}>
-        <Route element={<RequireAuth />}>
-          {/* Без анкети — на /onboarding */}
-          <Route element={<RequireProfile />}>
+      {}
+      <Route element={<RequireAuth />}>
+        <Route element={<RequireProfile />}>
+          <Route element={<AppLayout />}>
             <Route path="feed" element={<FeedPage />} />
             <Route path="users/:userId" element={<UserProfilePage />} />
             <Route path="likes" element={<LikesPage />} />
@@ -96,8 +98,6 @@ export function App() {
             <Route path="profile" element={<ProfilePage />} />
           </Route>
         </Route>
-
-        <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
   );
