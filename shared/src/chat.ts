@@ -91,6 +91,7 @@ export interface MessageReadEvent {
 export interface MatchNewEvent {
   matchId: string;
   partner: ChatPartner;
+  byMe: boolean;
 }
 export interface ChatDeletedEvent {
   matchId: string;

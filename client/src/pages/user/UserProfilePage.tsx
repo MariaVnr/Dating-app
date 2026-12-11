@@ -150,7 +150,11 @@ function UserProfile({ profile, onLeave }: { profile: ProfileDetails; onLeave: (
             <div className="user-status">
               <p>{profile.matchId ? 'У вас взаємна симпатія' : 'Ви вже оцінили цю анкету'}</p>
               {profile.matchId && (
-                <button type="button" className="btn primary" onClick={() => navigate('/chats')}>
+                <button
+                  type="button"
+                  className="btn primary"
+                  onClick={() => navigate(`/chats/${profile.matchId}`)}
+                >
                   <MessageIcon />
                   Написати
                 </button>

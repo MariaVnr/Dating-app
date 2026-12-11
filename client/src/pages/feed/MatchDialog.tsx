@@ -81,8 +81,11 @@ export function MatchDialog({ match, onClose }: { match: NewMatch | null; onClos
           )}
 
           <div className="match-actions">
-            {}
-            <button type="button" className="match-write" onClick={() => navigate('/chats')}>
+            <button
+              type="button"
+              className="match-write"
+              onClick={() => navigate(`/chats/${match?.result.matchId ?? ''}`)}
+            >
               <MessageIcon />
               Написати повідомлення
             </button>

@@ -11,7 +11,6 @@ import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { VerifyPage } from './pages/VerifyPage';
-import { PlaceholderPage } from './pages/PlaceholderPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { PrivacyPage } from './pages/PrivacyPage';
 import { RulesPage } from './pages/RulesPage';
@@ -22,6 +21,7 @@ import { ProfilePage } from './pages/profile/ProfilePage';
 import { FeedPage } from './pages/feed/FeedPage';
 import { UserProfilePage } from './pages/user/UserProfilePage';
 import { LikesPage } from './pages/likes/LikesPage';
+import { ChatsPage } from './pages/chats/ChatsPage';
 
 export function App() {
   return (
@@ -94,7 +94,9 @@ export function App() {
             <Route path="feed" element={<FeedPage />} />
             <Route path="users/:userId" element={<UserProfilePage />} />
             <Route path="likes" element={<LikesPage />} />
-            <Route path="chats" element={<PlaceholderPage title="Чати" uc="UC-09" />} />
+            {/* UC-09, UC-10: список і відкритий чат - одна сторінка */}
+            <Route path="chats" element={<ChatsPage />} />
+            <Route path="chats/:matchId" element={<ChatsPage />} />
             <Route path="profile" element={<ProfilePage />} />
           </Route>
         </Route>

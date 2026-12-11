@@ -121,6 +121,7 @@ describe('InteractionsService.rate', () => {
             photoUrl: '/uploads/main.jpg',
             online: true,
           },
+          byMe: true,
         },
       ],
       [
@@ -135,6 +136,7 @@ describe('InteractionsService.rate', () => {
             photoUrl: null,
             online: false,
           },
+          byMe: false,
         },
       ],
     ]);

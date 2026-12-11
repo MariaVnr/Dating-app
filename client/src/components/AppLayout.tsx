@@ -1,32 +1,42 @@
 import type { ComponentType } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router';
+import { Link, NavLink, Outlet, useMatch, useNavigate } from 'react-router';
 import type { PhotoView } from '@dating/shared';
 import { Logo } from './Logo';
+import { ToastHost } from './Toast';
 import { FlameIcon, HeartOutlineIcon, LogoutIcon, MessageIcon, UserIcon } from './icons';
 import { useLogout, useMe } from '../hooks/auth';
+import { useChats } from '../hooks/chats';
 import { useMyPhotos, useMyStats } from '../hooks/profile';
 import { useReceivedLikes } from '../hooks/recommendations';
+import { useRealtime } from '../realtime/socket';
 
 interface NavItem {
   to: string;
   label: string;
   short: string;
   icon: ComponentType<{ size?: number }>;
-  badge?: 'likes';
+  badge?: Badge;
 }
+
+/** Лічильники біля пунктів меню */
+type Badge = 'likes' | 'chats';
+const BADGE_LABELS: Record<Badge, string> = {
+  likes: ', без відповіді: ',
+  chats: ', з непрочитаними: ',
+};
 
 const NAV_ITEMS: NavItem[] = [
   { to: '/feed', label: 'Рекомендації', short: 'Рекомендації', icon: FlameIcon },
   { to: '/likes', label: 'Лайки', short: 'Лайки', icon: HeartOutlineIcon, badge: 'likes' },
-  { to: '/chats', label: 'Чати', short: 'Чати', icon: MessageIcon },
+  { to: '/chats', label: 'Чати', short: 'Чати', icon: MessageIcon, badge: 'chats' },
   { to: '/profile', label: 'Мій профіль', short: 'Профіль', icon: UserIcon },
 ];
 
-function NavBadge({ count }: { count: number }) {
+function NavBadge({ count, label }: { count: number; label: string }) {
   if (count === 0) return null;
   return (
     <span className="nav-badge">
-      <span className="visually-hidden">, без відповіді: </span>
+      <span className="visually-hidden">{label}</span>
       {count}
     </span>
   );
@@ -75,11 +85,15 @@ function UserCard() {
 }
 
 export function AppLayout() {
+  useRealtime(); // сокет: нові повідомлення, метчі, присутність
   const likes = useReceivedLikes().data?.total ?? 0;
-  const counts = { likes };
+  const chats = useChats().data?.unreadChats ?? 0;
+  const counts: Record<Badge, number> = { likes, chats };
+  // Відкритий чат на телефоні: нижню панель ховаємо, поле введення - внизу екрана
+  const chatOpen = useMatch('/chats/:matchId') !== null;
 
   return (
-    <div className="app">
+    <div className={chatOpen ? 'app app-chat-open' : 'app'}>
       <aside className="app-side">
         <div className="app-logo">
           <Logo />
@@ -89,7 +103,7 @@ export function AppLayout() {
             <NavLink key={to} to={to}>
               <Icon size={24} />
               {label}
-              {badge && <NavBadge count={counts[badge]} />}
+              {badge && <NavBadge count={counts[badge]} label={BADGE_LABELS[badge]} />}
             </NavLink>
           ))}
         </nav>
@@ -112,12 +126,14 @@ export function AppLayout() {
           <NavLink key={to} to={to}>
             <span className="app-tab-icon">
               <Icon size={24} />
-              {badge && <NavBadge count={counts[badge]} />}
+              {badge && <NavBadge count={counts[badge]} label={BADGE_LABELS[badge]} />}
             </span>
             {short}
           </NavLink>
         ))}
       </nav>
+
+      <ToastHost />
     </div>
   );
 }

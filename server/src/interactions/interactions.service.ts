@@ -12,6 +12,7 @@ import {
   type CreateInteractionDto,
   type InteractionResult,
   type LikeReceived,
+  type MatchNewEvent,
   type ReceivedLikesResponse,
 } from '@dating/shared';
 import { ChatGateway } from '../chat/chat.gateway';
@@ -138,14 +139,10 @@ export class InteractionsService {
   private notifyMatch({ id, me, target }: NewMatch) {
     const partner = (row: PartnerRow) =>
       toChatPartner(row, (f) => this.files.url(f), this.gateway.isOnline(row.id));
-    this.gateway.emitToUser(me.id, SOCKET_EVENTS.MATCH_NEW, {
-      matchId: id,
-      partner: partner(target),
-    });
-    this.gateway.emitToUser(target.id, SOCKET_EVENTS.MATCH_NEW, {
-      matchId: id,
-      partner: partner(me),
-    });
+    const toMe: MatchNewEvent = { matchId: id, partner: partner(target), byMe: true };
+    const toTarget: MatchNewEvent = { matchId: id, partner: partner(me), byMe: false };
+    this.gateway.emitToUser(me.id, SOCKET_EVENTS.MATCH_NEW, toMe);
+    this.gateway.emitToUser(target.id, SOCKET_EVENTS.MATCH_NEW, toTarget);
   }
 
   /**
