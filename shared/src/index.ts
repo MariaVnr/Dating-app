@@ -4,3 +4,5 @@ import './zod-config.js'; // має бути першим: налаштовує 
 export * from './enums.js';
 export * from './auth.js';
 export * from './errors.js';
+export * from './cities.js';
+export * from './profile.js';

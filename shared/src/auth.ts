@@ -7,6 +7,9 @@ const MIN_AGE = 18;
 const emailField = (message = 'Некоректний email') =>
   z.string().trim().toLowerCase().pipe(z.email(message));
 
+/** Ім'я: однакове правило в реєстрації (FR-3) і в анкеті (FR-24). */
+export const nameField = z.string().trim().min(2, "Ім'я надто коротке").max(50);
+
 function ageOn(date: Date, now = new Date()): number {
   let age = now.getFullYear() - date.getFullYear();
   const beforeBirthday =
@@ -27,7 +30,7 @@ export const registerSchema = z
       .regex(/[A-Za-zА-Яа-яІіЇїЄєҐґ]/, 'Пароль має містити літеру')
       .regex(/\d/, 'Пароль має містити цифру'),
     confirmPassword: z.string(),
-    name: z.string().trim().min(2, "Ім'я надто коротке").max(50),
+    name: nameField,
     birthDate: z.coerce
       .date('Некоректна дата')
       .refine((d) => ageOn(d) >= MIN_AGE, `Реєстрація дозволена з ${MIN_AGE} років`),

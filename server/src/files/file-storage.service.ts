@@ -13,7 +13,7 @@ export interface UploadedImage {
   size: number;
 }
 
-/** Зберігання фотографій профілів у локальній папці UPLOAD_DIR (C4: File Storage). */
+/** Зберігання фотографій профілів у локальній папці UPLOAD_DIR */
 @Injectable()
 export class FileStorageService implements OnModuleInit {
   private readonly dir: string;
@@ -32,14 +32,16 @@ export class FileStorageService implements OnModuleInit {
   async save(file: UploadedImage): Promise<string> {
     const ext = EXTENSIONS[file.mimetype];
     if (!ext) throw new BadRequestException('Дозволені лише фото у форматі JPEG або PNG');
-    if (file.size > this.maxBytes) {
-      throw new BadRequestException(
-        `Розмір фото не може перевищувати ${this.maxBytes / 1024 / 1024} МБ`,
-      );
-    }
+    if (file.size > this.maxBytes) throw this.tooLargeError();
     const fileName = `${randomUUID()}${ext}`;
     await writeFile(join(this.dir, fileName), file.buffer);
     return fileName;
+  }
+
+  tooLargeError(): BadRequestException {
+    return new BadRequestException(
+      `Розмір фото не може перевищувати ${this.maxBytes / 1024 / 1024} МБ`,
+    );
   }
 
   async remove(fileName: string): Promise<void> {
