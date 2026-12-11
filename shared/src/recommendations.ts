@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { GENDERS, type DatingGoal } from './enums.js';
+import { GENDERS, type DatingGoal, type InteractionType } from './enums.js';
 import { AGE_RANGE_MESSAGE, partnerAgeField } from './profile.js';
 
 export const IMPORTANCE_DEFAULTS = { interests: 70, goal: 60, distance: 40 } as const;
@@ -54,6 +54,18 @@ export interface RecommendationCard {
   matchPercent: number;
   /** 1–3 пояснення «Чому ця анкета?». */
   reasons: string[];
+}
+
+/** Картка профілю (UC-06): GET /api/profiles/:userId. matchPercent — контентна оцінка S без CF. */
+export interface ProfileDetails extends RecommendationCard {
+  /** Заходив(-ла) протягом останніх трьох діб. */
+  activeRecently: boolean;
+  /** Моя оцінка цієї анкети; null — ще не оцінював(-ла). */
+  myRating: InteractionType | null;
+  /** Ця людина вже лайкнула мене. */
+  likedMe: boolean;
+  /** Пара (чат), якщо є і не видалена. */
+  matchId: string | null;
 }
 
 /** Відповідь GET /api/recommendations/next. card: null — анкет немає. */

@@ -4,11 +4,9 @@ import {
   calculateAge,
   type DatingGoal,
   type NextRecommendationResponse,
-  type RecommendationCard,
   type RecommendationSettings,
 } from '@dating/shared';
 import { lockUser } from '../common/lock-user';
-import { FileStorageService } from '../files/file-storage.service';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   CandidateRepository,
@@ -17,6 +15,7 @@ import {
   type SearchOptions,
 } from './candidate.repository';
 import { CollaborativeService } from './collaborative.service';
+import { NO_PROFILE, ProfileCardService } from './profile-card.service';
 import { composeQueue, QUEUE_SIZE, relaxSearch } from './queue';
 import {
   activityScore,
@@ -25,16 +24,14 @@ import {
   contentScore,
   distanceScore,
   GOAL_COMPATIBILITY,
-  haversineKm,
   hybrid,
   jaccard,
   newBonus,
-  reasonsFor,
   weightsFromImportance,
 } from './scoring';
 
-/** Текст 403, коли користувач без анкети просить стрічку або налаштування. */
-export const NO_PROFILE = 'Спочатку створіть анкету';
+// Текст 403 тепер у ProfileCardService; реекспорт — щоб інші модулі імпортували як раніше
+export { NO_PROFILE };
 
 /** lastActiveAt оновлюємо не частіше, ніж раз на 5 хвилин, — щоб не писати в БД на кожну картку. */
 const ACTIVITY_UPDATE_MS = 5 * 60 * 1000;
@@ -82,7 +79,7 @@ export class RecommendationsService {
     private readonly prisma: PrismaService,
     private readonly candidates: CandidateRepository,
     private readonly collaborative: CollaborativeService,
-    private readonly files: FileStorageService,
+    private readonly cards: ProfileCardService,
   ) {}
 
   // ---------- Стрічка ----------
@@ -93,6 +90,7 @@ export class RecommendationsService {
    */
   async next(userId: string): Promise<NextRecommendationResponse> {
     await this.touchActivity(userId);
+    const viewer = await this.cards.viewer(userId); // немає анкети — 403
 
     let rebuilt = false;
     for (;;) {
@@ -107,10 +105,11 @@ export class RecommendationsService {
         continue;
       }
 
-      const card = await this.buildCard(userId, item.candidateId, item.score);
-      if (card) {
+      // У стрічці matchPercent — оцінка з черги (H або S), а не перерахована S
+      const built = await this.cards.card(viewer, item.candidateId, item.score);
+      if (built) {
         const total = await this.prisma.recommendationQueueItem.count({ where: { userId } });
-        return { card, remaining: total - 1 };
+        return { card: built.card, remaining: total - 1 };
       }
       // Поки анкета чекала в черзі, кандидата заблокували або він видалив профіль — прибираємо
       await this.prisma.recommendationQueueItem.deleteMany({
@@ -240,77 +239,6 @@ export class RecommendationsService {
       // H = α·S + (1 − α)·CF, поки CF вимкнено — просто S
       return { userId: c.userId, score: cf ? hybrid(s, cf.get(c.userId) ?? 0, a) : s };
     });
-  }
-
-  /** Картка кандидата; null — кандидат зник, заблокований або без анкети. */
-  private async buildCard(
-    userId: string,
-    candidateId: string,
-    score: number,
-  ): Promise<RecommendationCard | null> {
-    const me = await this.prisma.profile.findUnique({
-      where: { userId },
-      select: {
-        latitude: true,
-        longitude: true,
-        goal: true,
-        interests: { select: { interestId: true } },
-      },
-    });
-    const candidate = await this.prisma.user.findFirst({
-      where: { id: candidateId, role: 'USER', status: 'ACTIVE' },
-      select: {
-        name: true,
-        birthDate: true,
-        gender: true,
-        lastActiveAt: true,
-        profile: {
-          select: {
-            city: true,
-            latitude: true,
-            longitude: true,
-            goal: true,
-            bio: true,
-            interests: { select: { interest: { select: { id: true, name: true } } } },
-          },
-        },
-        photos: { orderBy: { position: 'asc' } }, // головне фото — position 0
-      },
-    });
-    if (!me || !candidate?.profile) return null;
-    const profile = candidate.profile;
-
-    const mine = new Set(me.interests.map((i) => i.interestId));
-    const interests = profile.interests.map(({ interest }) => ({
-      id: interest.id,
-      name: interest.name,
-      common: mine.has(interest.id),
-    }));
-    const distanceKm = haversineKm(
-      { lat: me.latitude, lng: me.longitude },
-      { lat: profile.latitude, lng: profile.longitude },
-    );
-
-    return {
-      userId: candidateId,
-      name: candidate.name,
-      age: calculateAge(candidate.birthDate),
-      city: profile.city,
-      distanceKm: Math.round(distanceKm),
-      goal: profile.goal,
-      bio: profile.bio,
-      interests,
-      photos: candidate.photos.map((p) => ({ id: p.id, url: this.files.url(p.fileName) })),
-      // H може трохи перевищити 1 через бонус B, тому обмежуємо 100 %
-      matchPercent: Math.round(Math.min(score, 1) * 100),
-      reasons: reasonsFor({
-        commonInterests: interests.filter((i) => i.common).length,
-        goal: GOAL_COMPATIBILITY[me.goal][profile.goal],
-        distanceKm,
-        active: activityScore(candidate.lastActiveAt, new Date()) === 1,
-        candidateGender: candidate.gender,
-      }),
-    };
   }
 
   /**

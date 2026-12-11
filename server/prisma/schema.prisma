@@ -40,6 +40,15 @@ enum InteractionType {
   SKIP
 }
 
+/// Причина скарги (FR-17);
+enum ComplaintReason {
+  FAKE_PROFILE
+  OFFENSIVE_MESSAGES
+  INAPPROPRIATE_CONTENT
+  SPAM
+  OTHER
+}
+
 enum ComplaintStatus {
   PENDING
   RESOLVED
@@ -218,7 +227,7 @@ model Complaint {
   id         String          @id @default(uuid())
   reporterId String
   targetId   String
-  reason     String
+  reason     ComplaintReason
   comment    String?
   status     ComplaintStatus @default(PENDING)
   createdAt  DateTime        @default(now())

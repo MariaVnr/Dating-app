@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -6,6 +7,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   UploadedFile,
@@ -22,16 +24,22 @@ import { ForbiddenMessage, Roles } from '../common/decorators/roles.decorator';
 import { CurrentUser, type JwtPayload } from '../common/decorators/current-user.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import type { UploadedImage } from '../files/file-storage.service';
+import { ProfileCardService } from '../recommendations/profile-card.service';
 import { PHOTO_FIELD, PhotoUploadErrorsInterceptor } from './photo-upload-errors.interceptor';
 import { ProfilesService } from './profiles.service';
 
 /** Текст 403, коли адміністратор намагається створити анкету або завантажити фото. */
 export const ADMIN_NO_PROFILE = 'Адміністратор не створює анкету';
+/** Текст 403, коли адміністратор відкриває чужу анкету: у нього немає своєї. */
+export const ADMIN_NO_VIEW = 'Переглядати анкети можуть лише користувачі';
 
 /** /api/profiles — анкета, редагування, фото, видалення профілю (UC-04, UC-06, UC-15, UC-16; FR-6…FR-8, FR-13, FR-24). */
 @Controller('profiles')
 export class ProfilesController {
-  constructor(private readonly profilesService: ProfilesService) {}
+  constructor(
+    private readonly profilesService: ProfilesService,
+    private readonly profileCards: ProfileCardService,
+  ) {}
 
   /** UC-15: POST /api/profiles/me -> 201 ProfileView; 409 — анкета вже є, 400 — немає фото. */
   @Post('me')
@@ -48,6 +56,26 @@ export class ProfilesController {
   @Get('me')
   getMine(@CurrentUser() user: JwtPayload) {
     return this.profilesService.getProfileView(user.sub);
+  }
+
+  /**
+   * UC-06: GET /api/profiles/:userId -> 200 ProfileDetails.
+   * Оголошено після маршрутів 'me', тож /profiles/me сюди не потрапляє; не-UUID -> 400.
+   */
+  @Get(':userId')
+  @Roles('USER')
+  @ForbiddenMessage(ADMIN_NO_VIEW)
+  getOne(
+    @CurrentUser() user: JwtPayload,
+    @Param(
+      'userId',
+      new ParseUUIDPipe({
+        exceptionFactory: () => new BadRequestException('Некоректний ідентифікатор анкети'),
+      }),
+    )
+    userId: string,
+  ) {
+    return this.profileCards.details(user.sub, userId);
   }
 
   /** UC-04: PATCH /api/profiles/me (лише змінені поля) -> 200 ProfileView. */

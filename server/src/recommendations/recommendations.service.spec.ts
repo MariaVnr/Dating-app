@@ -4,6 +4,7 @@ import type { FileStorageService } from '../files/file-storage.service';
 import type { PrismaService } from '../prisma/prisma.service';
 import type { Candidate, CandidateRepository } from './candidate.repository';
 import type { CollaborativeService } from './collaborative.service';
+import { ProfileCardService } from './profile-card.service';
 import { NO_PROFILE, RecommendationsService } from './recommendations.service';
 
 const prisma = {
@@ -26,7 +27,10 @@ const service = new RecommendationsService(
   prisma as unknown as PrismaService,
   candidates as unknown as CandidateRepository,
   collaborative as unknown as CollaborativeService,
-  files as unknown as FileStorageService,
+  new ProfileCardService(
+    prisma as unknown as PrismaService,
+    files as unknown as FileStorageService,
+  ),
 );
 
 const longAgo = new Date('2020-01-01T00:00:00Z'); // ні активності R, ні бонусу B
@@ -166,10 +170,9 @@ describe('RecommendationsService.buildQueue', () => {
 
 describe('RecommendationsService.next', () => {
   const myProfile = {
-    latitude: 50.45,
-    longitude: 30.52,
-    goal: 'SERIOUS_RELATIONSHIP',
+    ...me.profile,
     interests: [{ interestId: 1 }],
+    user: { birthDate: me.birthDate },
   };
   const candidateUser = {
     name: 'Андрій',
@@ -182,6 +185,7 @@ describe('RecommendationsService.next', () => {
       longitude: 30.52,
       goal: 'SERIOUS_RELATIONSHIP',
       bio: '',
+      createdAt: longAgo,
       interests: [{ interest: { id: 1, name: 'Кіно' } }, { interest: { id: 9, name: 'Біг' } }],
     },
     photos: [{ id: 'p1', fileName: 'p1.jpg' }],

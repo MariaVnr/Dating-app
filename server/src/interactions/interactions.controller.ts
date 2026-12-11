@@ -1,4 +1,4 @@
-import { Body, Controller, Post } from '@nestjs/common';
+import { Body, Controller, Get, Post } from '@nestjs/common';
 import { createInteractionSchema, type CreateInteractionDto } from '@dating/shared';
 import { ForbiddenMessage, Roles } from '../common/decorators/roles.decorator';
 import { CurrentUser, type JwtPayload } from '../common/decorators/current-user.decorator';
@@ -12,11 +12,18 @@ import { InteractionsService } from './interactions.service';
 export class InteractionsController {
   constructor(private readonly interactionsService: InteractionsService) {}
 
+  /** UC-07: POST /api/interactions -> 201 InteractionResult; лайк у відповідь створює пару. */
   @Post()
   rate(
     @CurrentUser() user: JwtPayload,
     @Body(new ZodValidationPipe(createInteractionSchema)) dto: CreateInteractionDto,
   ) {
     return this.interactionsService.rate(user.sub, dto);
+  }
+
+  /** UC-14: GET /api/interactions/received -> { items, total, newCount }. */
+  @Get('received')
+  received(@CurrentUser() user: JwtPayload) {
+    return this.interactionsService.received(user.sub);
   }
 }

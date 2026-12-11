@@ -8,12 +8,13 @@ import { Prisma } from '@prisma/client';
 import { createInteractionSchema } from '@dating/shared';
 import type { FileStorageService } from '../files/file-storage.service';
 import type { PrismaService } from '../prisma/prisma.service';
+import { NO_PROFILE, ProfileCardService } from '../recommendations/profile-card.service';
 import { ALREADY_RATED, InteractionsService } from './interactions.service';
 
 const prisma = {
   profile: { findUnique: jest.fn() },
   user: { findFirst: jest.fn() },
-  interaction: { create: jest.fn(), findUnique: jest.fn() },
+  interaction: { create: jest.fn(), findUnique: jest.fn(), findMany: jest.fn() },
   recommendationQueueItem: { deleteMany: jest.fn() },
   match: { createMany: jest.fn(), findUniqueOrThrow: jest.fn() },
   $transaction: jest.fn(),
@@ -23,6 +24,10 @@ const files = { url: (name: string) => `/uploads/${name}` };
 const service = new InteractionsService(
   prisma as unknown as PrismaService,
   files as unknown as FileStorageService,
+  new ProfileCardService(
+    prisma as unknown as PrismaService,
+    files as unknown as FileStorageService,
+  ),
 );
 
 // id як рядки: 'aaa' < 'bbb', тож у парі userA — завжди 'aaa'
@@ -150,5 +155,124 @@ describe('createInteractionSchema', () => {
     [{ toUserId: id }],
   ])('відхиляє %j', (body) => {
     expect(createInteractionSchema.safeParse(body).success).toBe(false);
+  });
+});
+
+describe('InteractionsService.received (UC-14)', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const birthDate = new Date('2000-01-01T00:00:00Z');
+
+  const viewerProfile = {
+    latitude: 50.45,
+    longitude: 30.52,
+    goal: 'SERIOUS_RELATIONSHIP',
+    ageMin: 20,
+    ageMax: 30,
+    maxDistanceKm: 50,
+    importanceInterests: 70,
+    importanceGoal: 60,
+    importanceDistance: 40,
+    interests: [{ interestId: 1 }, { interestId: 2 }, { interestId: 3 }],
+    user: { birthDate },
+  };
+
+  /** Лайк від id: daysAgo — коли поставлено; interestIds визначають оцінку (більше спільних — вища). */
+  const like = (id: string, daysAgo: number, interestIds: number[], photo = true) => ({
+    createdAt: new Date(Date.now() - daysAgo * DAY),
+    fromUser: {
+      id,
+      name: `Ім'я ${id}`,
+      birthDate,
+      lastActiveAt: new Date(),
+      profile: {
+        city: 'Київ',
+        latitude: 50.45,
+        longitude: 30.52,
+        goal: 'SERIOUS_RELATIONSHIP',
+        createdAt: new Date('2020-01-01T00:00:00Z'),
+        interests: interestIds.map((i) => ({ interest: { id: i, name: `Інтерес ${i}` } })),
+      },
+      photos: photo ? [{ fileName: `${id}.jpg` }] : [],
+    },
+  });
+
+  beforeEach(() => {
+    prisma.profile.findUnique.mockResolvedValue(viewerProfile);
+  });
+
+  it('за matchPercent спаданням, за однакового — новіші вище', async () => {
+    prisma.interaction.findMany.mockResolvedValue([
+      like('low', 0.5, [9]),
+      like('highOld', 2, [1, 2, 3]),
+      like('highNew', 1, [1, 2, 3]),
+    ]);
+
+    const { items } = await service.received(ME);
+
+    expect(items.map((i) => i.userId)).toEqual(['highNew', 'highOld', 'low']);
+    expect(items[0].matchPercent).toBe(100);
+    expect(items[0].matchPercent).toBeGreaterThan(items[2].matchPercent);
+  });
+
+  it('у запиті: лише LIKE мені, від активних USER з анкетою, яких я ще не оцінив(-ла)', async () => {
+    prisma.interaction.findMany.mockResolvedValue([]);
+    await service.received(ME);
+
+    expect(prisma.interaction.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          toUserId: ME,
+          type: 'LIKE',
+          fromUser: {
+            role: 'USER',
+            status: 'ACTIVE',
+            profile: { isNot: null },
+            interactionsReceived: { none: { fromUserId: ME } },
+          },
+        },
+      }),
+    );
+  });
+
+  it('isNew — лайк молодший за 3 доби; newCount рахує нові', async () => {
+    prisma.interaction.findMany.mockResolvedValue([like('fresh', 1, [1]), like('old', 5, [1])]);
+
+    const res = await service.received(ME);
+
+    expect(res.items.map((i) => [i.userId, i.isNew])).toEqual([
+      ['fresh', true],
+      ['old', false],
+    ]);
+    expect(res).toMatchObject({ total: 2, newCount: 1 });
+  });
+
+  it('поля рядка: до 2 спільних інтересів, головне фото або null', async () => {
+    prisma.interaction.findMany.mockResolvedValue([
+      like('a', 1, [3, 1, 2, 9]),
+      like('b', 1, [9], false),
+    ]);
+
+    const [a, b] = (await service.received(ME)).items;
+
+    expect(a).toMatchObject({
+      userId: 'a',
+      age: 26,
+      city: 'Київ',
+      distanceKm: 0,
+      photoUrl: '/uploads/a.jpg',
+      commonInterests: ['Інтерес 3', 'Інтерес 1'],
+    });
+    expect(b).toMatchObject({ photoUrl: null, commonInterests: [] });
+  });
+
+  it('порожній список', async () => {
+    prisma.interaction.findMany.mockResolvedValue([]);
+    expect(await service.received(ME)).toEqual({ items: [], total: 0, newCount: 0 });
+  });
+
+  it('у мене немає анкети — 403', async () => {
+    prisma.profile.findUnique.mockResolvedValue(null);
+    await expect(service.received(ME)).rejects.toThrow(new ForbiddenException(NO_PROFILE));
+    expect(prisma.interaction.findMany).not.toHaveBeenCalled();
   });
 });

@@ -6,13 +6,27 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import type { CreateInteractionDto, InteractionResult } from '@dating/shared';
+import {
+  calculateAge,
+  type CreateInteractionDto,
+  type InteractionResult,
+  type LikeReceived,
+  type ReceivedLikesResponse,
+} from '@dating/shared';
 import { lockUser } from '../common/lock-user';
 import { FileStorageService } from '../files/file-storage.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { ProfileCardService } from '../recommendations/profile-card.service';
 import { NO_PROFILE } from '../recommendations/recommendations.service';
+import { haversineKm } from '../recommendations/scoring';
 
 export const ALREADY_RATED = 'Ви вже оцінили цю анкету';
+
+/** Лайк вважається новим протягом трьох діб. */
+export const NEW_LIKE_DAYS = 3;
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Скільки спільних інтересів показувати в рядку отриманого лайку. */
+const COMMON_INTERESTS_SHOWN = 2;
 
 /** лайки, пропуски, створення матчу (UC-07, UC-14; FR-12, FR-14, FR-15). */
 @Injectable()
@@ -20,6 +34,7 @@ export class InteractionsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly files: FileStorageService,
+    private readonly cards: ProfileCardService,
   ) {}
 
   /**
@@ -97,5 +112,95 @@ export class InteractionsService {
       }
       throw error;
     }
+  }
+
+  /**
+   * UC-14: ті, хто поставив мені LIKE, а я їх ще не оцінив(-ла).
+   * Після лайку у відповідь людина переходить у пари, після пропуску — зникає зі списку.
+   * Сортування: за matchPercent (спадання), за однакового — новіші лайки вище.
+   */
+  async received(userId: string): Promise<ReceivedLikesResponse> {
+    const viewer = await this.cards.viewer(userId); // немає анкети — 403
+
+    const likes = await this.prisma.interaction.findMany({
+      where: {
+        toUserId: userId,
+        type: 'LIKE',
+        fromUser: {
+          role: 'USER',
+          status: 'ACTIVE', // заблоковані й непідтверджені не показуються
+          profile: { isNot: null },
+          // я цю людину ще не оцінював(-ла): немає оцінки від мене до неї
+          interactionsReceived: { none: { fromUserId: userId } },
+        },
+      },
+      select: {
+        createdAt: true,
+        fromUser: {
+          select: {
+            id: true,
+            name: true,
+            birthDate: true,
+            lastActiveAt: true,
+            profile: {
+              select: {
+                city: true,
+                latitude: true,
+                longitude: true,
+                goal: true,
+                createdAt: true,
+                interests: { select: { interest: { select: { id: true, name: true } } } },
+              },
+            },
+            photos: { orderBy: { position: 'asc' }, take: 1, select: { fileName: true } },
+          },
+        },
+      },
+    });
+
+    const now = new Date();
+    const mine = new Set(viewer.interestIds);
+    const items: LikeReceived[] = [];
+    for (const { createdAt: likedAt, fromUser: u } of likes) {
+      const p = u.profile;
+      if (!p) continue; // відфільтровано в where; перевірка — для типу TypeScript
+      const age = calculateAge(u.birthDate);
+      const distanceKm = haversineKm(
+        { lat: viewer.latitude, lng: viewer.longitude },
+        { lat: p.latitude, lng: p.longitude },
+      );
+      const interests = p.interests.map((i) => i.interest);
+      const s = this.cards.matchScore(
+        viewer,
+        {
+          age,
+          distanceKm,
+          goal: p.goal,
+          interestIds: interests.map((i) => i.id),
+          lastActiveAt: u.lastActiveAt,
+          createdAt: p.createdAt,
+        },
+        now,
+      );
+      const photo = u.photos[0];
+      items.push({
+        userId: u.id,
+        name: u.name,
+        age,
+        city: p.city,
+        distanceKm: Math.round(distanceKm),
+        matchPercent: Math.round(Math.min(s, 1) * 100),
+        photoUrl: photo ? this.files.url(photo.fileName) : null,
+        commonInterests: interests
+          .filter((i) => mine.has(i.id))
+          .slice(0, COMMON_INTERESTS_SHOWN)
+          .map((i) => i.name),
+        likedAt: likedAt.toISOString(),
+        isNew: now.getTime() - likedAt.getTime() < NEW_LIKE_DAYS * DAY_MS,
+      });
+    }
+
+    items.sort((a, b) => b.matchPercent - a.matchPercent || b.likedAt.localeCompare(a.likedAt));
+    return { items, total: items.length, newCount: items.filter((i) => i.isNew).length };
   }
 }
