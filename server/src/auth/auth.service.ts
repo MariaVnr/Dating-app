@@ -1,4 +1,10 @@
-import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import type { Role } from '@prisma/client';
@@ -29,6 +35,8 @@ export class AuthService {
     if (existing && existing.status !== 'PENDING') {
       throw new ConflictException('Користувач з таким email уже зареєстрований');
     }
+    // Повторна реєстрація теж надсилає код, тому й тут діє пауза — до будь-яких змін у БД
+    if (existing) await this.assertResendAllowed(existing.id);
 
     // Пароль ніколи не зберігається відкритим текстом — лише хеш Argon2
     const data = {
@@ -55,6 +63,7 @@ export class AuthService {
     // Якщо акаунта немає або він уже ACTIVE/BLOCKED — тихо нічого не робимо і відповідаємо так само,
     // щоб за відповіддю не можна було з'ясувати, чи зареєстрований email
     if (user?.status === 'PENDING') {
+      await this.assertResendAllowed(user.id);
       await this.sendOtp(user.id, user.email);
     }
     return { email: dto.email };
@@ -114,6 +123,27 @@ export class AuthService {
   private signToken(userId: string, role: Role): Promise<string> {
     const payload: JwtPayload = { sub: userId, role };
     return this.jwt.signAsync(payload);
+  }
+
+  /**
+   * Захист від засипання пошти листами: новий код можна отримати не частіше,
+   * ніж раз на OTP_RESEND_COOLDOWN_SECONDS. Відлік ведеться від створення поточного коду.
+   */
+  private async assertResendAllowed(userId: string): Promise<void> {
+    const lastOtp = await this.prisma.otpCode.findFirst({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (!lastOtp) return;
+
+    const cooldownMs = this.config.get('OTP_RESEND_COOLDOWN_SECONDS', { infer: true }) * 1000;
+    const waitMs = lastOtp.createdAt.getTime() + cooldownMs - Date.now();
+    if (waitMs > 0) {
+      throw new HttpException(
+        `Новий код можна запросити через ${Math.ceil(waitMs / 1000)} с`,
+        HttpStatus.TOO_MANY_REQUESTS, // 429 — стандартний код «забагато запитів»
+      );
+    }
   }
 
   /** Генерує шестизначний код, зберігає його хеш (старі коди видаляє) і надсилає лист. */
